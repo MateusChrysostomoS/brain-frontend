@@ -6,7 +6,7 @@ Correção validada em 2026-09-29 após QA de produção da TASK-012. Merge/push
 
 ## Causa e mudança
 
-O build Docker tinha `NEXT_PUBLIC_BRAIN_MESSAGE_URL` vazio por padrão. A rota `/checkout/sucesso/?origem=console&produto=precheck` seguia o fallback previsto, permanecendo em Pagamento recebido. A origem real do console foi verificada pelo agent-browser em produção: `https://precheckv2-brain-message-frontend.cpux9k.easypanel.host`.
+O build Docker tinha `NEXT_PUBLIC_BRAIN_MESSAGE_URL` vazio por padrão. A rota `/checkout/sucesso/?origem=console&produto=precheck` seguia o fallback previsto, permanecendo em Pagamento recebido. A origem real do console foi verificada pelo agent-browser em produção: `https://precheckv2-brain-message-frontend.opc9rk.easypanel.host`.
 
 Dockerfile e `lib/console-return.ts::BRAIN_MESSAGE_URL` passam a usar essa origem por padrão. Override de build personalizado permanece permitido. Override explicitamente vazio ainda desliga o retorno; se o operador estiver enviando um build-arg vazio, precisa removê-lo para usar o padrão. Alterar variável apenas no ambiente de execução não muda o export estático: é necessário novo build/deploy.
 

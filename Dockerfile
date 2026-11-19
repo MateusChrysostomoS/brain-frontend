@@ -19,7 +19,7 @@ COPY . .
 #   page on demo data. Setting this in EasyPanel's Environment panel has NO effect:
 #   the build is a static export served by nginx, so NEXT_PUBLIC_* values only exist
 #   if they are present here, at `npm run build` time.
-ARG NEXT_PUBLIC_API_URL=https://precheckv2-precheck-api.cpux9k.easypanel.host
+ARG NEXT_PUBLIC_API_URL=https://precheckv2-precheck-api.opc9rk.easypanel.host
 ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
 # A PATH, NOT AN ORIGIN, since 2026-09-01 — and that is the point. nginx.conf
 # reverse-proxies `location /api/` to the real brain-api, so the browser sees a
@@ -37,7 +37,7 @@ ENV NEXT_PUBLIC_MANAGE_API_BASE_URL=${NEXT_PUBLIC_MANAGE_API_BASE_URL}
 # from EasyPanel → secretarIA service → Domains. Scheme + host only: no trailing
 # slash, no path, no port. NOT brain-api's SECRETARIA_BASE_URL — that one may be an
 # internal-network address, which the doctor's browser cannot reach.
-ARG NEXT_PUBLIC_SECRETARIA_HUB_BASE_URL=https://secretaria-secretaria-api.cpux9k.easypanel.host
+ARG NEXT_PUBLIC_SECRETARIA_HUB_BASE_URL=https://secretaria-secretaria-api.opc9rk.easypanel.host
 ENV NEXT_PUBLIC_SECRETARIA_HUB_BASE_URL=${NEXT_PUBLIC_SECRETARIA_HUB_BASE_URL}
 # NEXT_PUBLIC_SECRETARIA_APP_BASE_URL -> the secretarIA FRONTEND's public origin
 #   (the secretarIA-frontend app: /agenda, /configuracao, /inicio). Different
@@ -53,13 +53,13 @@ ENV NEXT_PUBLIC_SECRETARIA_HUB_BASE_URL=${NEXT_PUBLIC_SECRETARIA_HUB_BASE_URL}
 #   Empty remains a VALID state, not a broken one: secretariaAppConfigured() goes
 #   false and each affordance says so plainly instead of linking somewhere that
 #   does not exist. Do not "fix" an empty value by inventing a relative path.
-ARG NEXT_PUBLIC_SECRETARIA_APP_BASE_URL=https://secretaria-secretaria-frontend.cpux9k.easypanel.host
+ARG NEXT_PUBLIC_SECRETARIA_APP_BASE_URL=https://secretaria-secretaria-frontend.opc9rk.easypanel.host
 ENV NEXT_PUBLIC_SECRETARIA_APP_BASE_URL=${NEXT_PUBLIC_SECRETARIA_APP_BASE_URL}
 # Origin of the Brain-Message portal (absolute http(s)). Used ONLY as a redirect target
 # by /checkout/sucesso after a purchase started from the console (?origem=console).
 # Default verified in production QA. Override at build time for another deployment;
 # an explicitly empty value keeps the fallback page (lib/console-return.ts).
-ARG NEXT_PUBLIC_BRAIN_MESSAGE_URL=https://precheckv2-brain-message-frontend.cpux9k.easypanel.host
+ARG NEXT_PUBLIC_BRAIN_MESSAGE_URL=https://precheckv2-brain-message-frontend.opc9rk.easypanel.host
 ENV NEXT_PUBLIC_BRAIN_MESSAGE_URL=${NEXT_PUBLIC_BRAIN_MESSAGE_URL}
 
 # Fail the build loudly if the placeholder above was never replaced. Without this

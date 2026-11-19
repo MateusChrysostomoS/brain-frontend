@@ -165,7 +165,7 @@ Both pricing pages, both themes:
 - `/cadastro?plan=secretaria_basico` opened directly → still "Estamos quase lá", no wizard.
 
 Nothing was sent to the deployed brain-api: `fetch` was stubbed for the submit tests
-(`.env.local` points at `secretaria-brain-api.cpux9k.easypanel.host`, and the endpoint is
+(`.env.local` points at `secretaria-brain-api.opc9rk.easypanel.host`, and the endpoint is
 not deployed there yet).
 
 ## Pricing screen

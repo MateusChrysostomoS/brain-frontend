@@ -15,7 +15,7 @@ import { safeNextPath } from "./safe-next";
 // An explicitly empty override still disables the automatic return.
 export const BRAIN_MESSAGE_URL: string =
   process.env.NEXT_PUBLIC_BRAIN_MESSAGE_URL ??
-  "https://precheckv2-brain-message-frontend.cpux9k.easypanel.host";
+  "https://precheckv2-brain-message-frontend.opc9rk.easypanel.host";
 
 export const PRECHECK_PRODUCT = "precheck";
 export const CONSOLE_HOME_PATH = "/";
