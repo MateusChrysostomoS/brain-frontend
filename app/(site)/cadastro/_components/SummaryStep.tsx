@@ -27,6 +27,7 @@ import {
   getSession,
   ManageApiError,
 } from "@/lib/manage-api";
+import { courtesySuccessRoute } from "@/lib/checkout-cta";
 import { CheckoutTrialNotice } from "../../_components/CheckoutTrialNotice";
 import { isPrecheckPlan, type ResolvedPlan } from "../lib/plans";
 import type { WizardAnswers } from "../lib/types";
@@ -138,7 +139,7 @@ export function SummaryStep({ answers, plan, intentId, onBack }: SummaryStepProp
       // A clínica já está ativa. `?courtesy=1` diz à tela de sucesso para pular o
       // polling (não há Checkout Session para consultar) e ir direto ao handoff —
       // que é o mesmo do caminho pago, retry do 409 do bridge incluído.
-      router.push("/checkout/sucesso?courtesy=1");
+      router.push(courtesySuccessRoute(plan.catalogIds));
     } catch (e) {
       const status = e instanceof ManageApiError ? e.status : 0;
       if (status === 422) {
