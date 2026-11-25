@@ -56,3 +56,25 @@ export function billingLimitDisplay(key: string, quantity: number): {
   }
   return { label, value: quantity < 0 ? "Sem limite" : quantity.toLocaleString("pt-BR") };
 }
+
+export type BillingStatusVisual = { label: string; className: string };
+
+// Maps the raw entitlements status to a PT-BR label + badge tone for "Plano e pagamento".
+// `unpaid` (Stripe gave up collecting; brain-api stores it as its own status and
+// reports it as overdue) looks exactly like `past_due`: a pending payment.
+export function humanizeBillingStatus(status: string): BillingStatusVisual {
+  switch (status) {
+    case "active":
+      return { label: "Ativa", className: "badge--done" };
+    case "trialing":
+      return { label: "Período de teste", className: "badge--done" };
+    case "past_due":
+    case "unpaid":
+      return { label: "Pagamento pendente", className: "badge--amber" };
+    case "canceled":
+    case "inactive":
+      return { label: "Inativa", className: "badge--neutral" };
+    default:
+      return { label: "Situação não disponível", className: "badge--neutral" };
+  }
+}
