@@ -97,7 +97,7 @@ export type Entitlements = {
   // PreCheck tier when the clinic owns both products; otherwise null.
   precheckPlan: string | null;
   clinicName: string;
-  status: string; // "active" | "trialing" | "past_due" | "canceled" | "inactive"
+  status: string; // "active" | "trialing" | "past_due" | "unpaid" | "canceled" | "inactive" ("unpaid" = Stripe gave up collecting; brain-api reports it as overdue, shown as "Pagamento pendente")
   secretariaTier: string | null; // "basico" | null (single tier since the 2026-07-22 catalog collapse)
   addons: Record<string, boolean>;
   limits: Record<string, number>;

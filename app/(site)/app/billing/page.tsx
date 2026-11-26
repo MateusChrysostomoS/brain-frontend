@@ -20,29 +20,10 @@ import {
   type Entitlements,
   type Session,
 } from "@/lib/manage-api";
-import { billingLimitDisplay, billingPlanLabel, billingAddonLabel } from "@/lib/billing-copy";
+import { billingLimitDisplay, billingPlanLabel, billingAddonLabel, humanizeBillingStatus } from "@/lib/billing-copy";
 import { PrecheckBillingSection } from "./_components/PrecheckBillingSection";
 import "../dashboard-shell.css";
 import "./billing.css";
-
-type StatusVisual = { label: string; className: string };
-
-// humanizeStatus — maps the raw entitlements status to a PT-BR label + badge tone.
-function humanizeStatus(status: string): StatusVisual {
-  switch (status) {
-    case "active":
-      return { label: "Ativa", className: "badge--done" };
-    case "trialing":
-      return { label: "Período de teste", className: "badge--done" };
-    case "past_due":
-      return { label: "Pagamento pendente", className: "badge--amber" };
-    case "canceled":
-    case "inactive":
-      return { label: "Inativa", className: "badge--neutral" };
-    default:
-      return { label: "Situação não disponível", className: "badge--neutral" };
-  }
-}
 
 // ---------------------------------------------------------------------------
 // Page
@@ -124,7 +105,7 @@ export default function BillingPage() {
   }
 
   // --- Derived display values ---
-  const statusVisual = ent ? humanizeStatus(ent.status) : null;
+  const statusVisual = ent ? humanizeBillingStatus(ent.status) : null;
   const planLabel = ent ? billingPlanLabel(ent.plan, ent.precheckPlan) : "";
   const activeAddons = ent
     ? Object.entries(ent.addons).filter(([, active]) => active)

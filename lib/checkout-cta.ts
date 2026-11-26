@@ -9,6 +9,8 @@
 // signal there is; a same-origin cookie session is already found by
 // ensureSession() before this is ever asked.
 
+import { catalogRequiresWhatsappCoexistence } from "./manage-api";
+
 export const CONSOLE_ORIGIN = "console";
 export const PLANS_NEXT_PATH = "/#planos";
 
@@ -22,7 +24,27 @@ export function anonymousCheckoutRoute(input: {
     return `/login?${params.toString()}`;
   }
   const params = new URLSearchParams({ plan: input.plan, catalog: input.catalogIds.join(",") });
-  return `/cadastro?${params.toString()}`;
+  return `${signupPath(input.catalogIds)}?${params.toString()}`;
+}
+
+// TASK-093: the Brain hosts the signup and the Stripe return pages of BOTH products,
+// but a purchase that carries the secretarIA uses the secretarIA-labelled routes
+// (/secretaria/...). They re-export the same pages as /cadastro and /checkout/*, which
+// stay for PreCheck and for every link already issued (e-mails, Stripe return URLs).
+const SECRETARIA_BASE = "/secretaria";
+
+function isSecretariaPurchase(catalogIds: string[]): boolean {
+  return catalogRequiresWhatsappCoexistence(catalogIds);
+}
+
+function signupPath(catalogIds: string[]): string {
+  return isSecretariaPurchase(catalogIds) ? `${SECRETARIA_BASE}/cadastro` : "/cadastro";
+}
+
+// Where the signup wizard goes after a courtesy-coupon activation (no Stripe round trip).
+export function courtesySuccessRoute(catalogIds: string[]): string {
+  const base = isSecretariaPurchase(catalogIds) ? `${SECRETARIA_BASE}/checkout/sucesso` : "/checkout/sucesso";
+  return `${base}?courtesy=1`;
 }
 
 // `detail` is ManageApiError.message — FastAPI's `detail` string (a stable code).
