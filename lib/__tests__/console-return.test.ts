@@ -140,7 +140,7 @@ describe("NEXT_PUBLIC_BRAIN_MESSAGE_URL", () => {
   it("returns a PreCheck purchase to the verified production console when no override is set", async () => {
     expect(await returnWithBuildValue(undefined)).toEqual({
       kind: "redirect",
-      href: "https://precheckv2-brain-message-frontend.opc9rk.easypanel.host/anamneses/",
+      href: "https://portal.brainai.com.br/anamneses/",
     });
   });
 
@@ -160,7 +160,7 @@ describe("NEXT_PUBLIC_BRAIN_MESSAGE_URL", () => {
     expect(value).toBeDefined();
     expect(await returnWithBuildValue(value)).toEqual({
       kind: "redirect",
-      href: "https://precheckv2-brain-message-frontend.opc9rk.easypanel.host/anamneses/",
+      href: "https://portal.brainai.com.br/anamneses/",
     });
     expect(dockerfile).toMatch(/^ENV NEXT_PUBLIC_BRAIN_MESSAGE_URL=\$\{NEXT_PUBLIC_BRAIN_MESSAGE_URL\}\r?$/m);
   });
