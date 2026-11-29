@@ -7,9 +7,8 @@
 // the tenant's entitlement — the webhook can lag behind the redirect, so this
 // NEVER assumes "ready" on the first load. The visitor is normally ALREADY logged
 // in (registration saved a session at the first card, which survives the Stripe
-// round-trip in the same tab), so once ready this just routes into the portal; the
-// one-time onboarding-token exchange is only a FALLBACK for finishing checkout in a
-// different browser/tab that never got that session. Wrapped in Suspense because
+// round-trip), so once ready this routes into the portal or asks the visitor to sign in.
+// Wrapped in Suspense because
 // Console purchases skip polling and return to the portal (lib/console-return.ts).
 // useSearchParams requires it (same pattern as app/(SignOut)/login/page.tsx).
 
@@ -18,12 +17,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { BrandGlyph } from "../../_components/BrandGlyph";
 import {
-  exchangeOnboardingToken,
   getOnboardingStatus,
   ensureSession,
   getSession,
   ManageApiError,
-  saveSession,
 } from "@/lib/manage-api";
 import { BRAIN_MESSAGE_URL, consoleReturnFor, normalizeBrainMessageUrl, type ConsoleReturn } from "@/lib/console-return";
 import "../checkout.css";
@@ -38,8 +35,7 @@ type ViewState =
   | "polling"
   | "failed"
   | "timeout"
-  | "ready-secretaria"
-  | "ready-already-claimed"
+  | "ready-sign-in"
   | "ready-portal";
 
 export default function CheckoutSucessoPage() {
@@ -123,9 +119,6 @@ function CheckoutSucessoInner() {
   const [view, setView] = useState<ViewState>(
     sessionId || cortesia ? "polling" : "missing-session",
   );
-  // Only meaningful in the "ready-secretaria" view: the status poll succeeded
-  // but exchanging the onboarding token (or saving the session) failed.
-  const [exchangeFailed, setExchangeFailed] = useState(false);
 
   useEffect(() => {
     if (!sessionId && !cortesia) return;
@@ -168,21 +161,10 @@ function CheckoutSucessoInner() {
         if (status.status === "ready") {
           stop();
           setView("ready-portal");
-          let session = getSession() ?? (await ensureSession());
+          const session = getSession() ?? (await ensureSession());
           if (unmounted) return;
-          if (session === null && status.onboarding_token) {
-            try {
-              session = await exchangeOnboardingToken(status.onboarding_token);
-              if (unmounted) return;
-              saveSession(session);
-            } catch {
-              setView("ready-secretaria");
-              setExchangeFailed(true);
-              return;
-            }
-          }
           if (session === null) {
-            setView("ready-already-claimed");
+            setView("ready-sign-in");
             return;
           }
           enterPortal();
@@ -219,9 +201,7 @@ function CheckoutSucessoInner() {
         const session = getSession() ?? (await ensureSession());
         if (unmounted || cancelled) return;
         if (session === null) {
-          // Cadastro feito em outro navegador: aqui não há sessão para trocar, e
-          // o token de onboarding do resgate ficou na aba anterior.
-          setView("ready-already-claimed");
+          setView("ready-sign-in");
         } else {
           setView("ready-portal");
           enterPortal();
@@ -243,23 +223,11 @@ function CheckoutSucessoInner() {
     };
   }, [sessionId, cortesia, router]);
 
-  return <CheckoutShell>{renderView(view, exchangeFailed, cortesia)}</CheckoutShell>;
+  return <CheckoutShell>{renderView(view, cortesia)}</CheckoutShell>;
 }
 
-// renderView — pure mapping from state to markup, kept separate from the
-// polling effect above so that logic reads top-to-bottom on its own.
-//
-// `cortesia`: esta tela é TAMBÉM o retorno do resgate de cupom, que ativa a
-// clínica sem passar pelo Stripe. Três estados de sucesso são alcançáveis por
-// esse caminho: ready-precheck e ready-already-claimed
-// — e nenhum deles pode afirmar um pagamento que não houve. O título vira
-// `tituloOk`, verdadeiro nos dois caminhos.
-function renderView(
-  view: ViewState,
-  exchangeFailed: boolean,
-  cortesia: boolean,
-): ReactNode {
-  const tituloOk = cortesia ? "Tudo pronto!" : "Pagamento confirmado!";
+function renderView(view: ViewState, cortesia: boolean): ReactNode {
+  const tituloOk = cortesia ? "Tudo pronto!" : "Sua assinatura está configurada";
 
   switch (view) {
     case "missing-session":
@@ -347,30 +315,7 @@ function renderView(
         </>
       );
 
-    case "ready-secretaria":
-      return exchangeFailed ? (
-        <>
-          <span className="checkout-icon" aria-hidden="true">
-            ✅
-          </span>
-          <h1 className="h-sec" style={{ fontSize: 22 }}>
-            {tituloOk}
-          </h1>
-          <p className="muted mt-s">
-            Sua conta foi criada, mas não conseguimos abrir o painel
-            automaticamente. Entre com o e-mail usado no cadastro.
-          </p>
-          <div className="checkout-actions">
-            <Link href="/login" className="btn btn--primary">
-              Entrar
-            </Link>
-          </div>
-        </>
-      ) : (
-        <Spinner label={`${tituloOk} Abrindo o seu painel…`} />
-      );
-
-    case "ready-already-claimed":
+    case "ready-sign-in":
       return (
         <>
           <span className="checkout-icon" aria-hidden="true">

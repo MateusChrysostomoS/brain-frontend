@@ -27,7 +27,7 @@ import { PageCreationGuide } from "./PageCreationGuide";
 import { AddonsStep } from "./AddonsStep";
 import { TestWindowExplainerStep } from "./TestWindowExplainerStep";
 import { SummaryStep } from "./SummaryStep";
-import { registerSignup, saveSession, ManageApiError } from "@/lib/manage-api";
+import { registerSignup, requestSignupEmailCode, saveSession, ManageApiError } from "@/lib/manage-api";
 import { EMPTY_ANSWERS, SIGNUP_ADDON_IDS, type StepId, type WizardAnswers } from "../lib/types";
 import { isPrecheckPlan, planChoices, type ResolvedPlan } from "../lib/plans";
 import { createClinicRoute } from "@/lib/new-clinic";
@@ -140,6 +140,9 @@ export function CadastroWizard({
   const [registering, setRegistering] = useState(false);
   const [registerError, setRegisterError] = useState<string | null>(null);
   const [showLoginLink, setShowLoginLink] = useState(false);
+  const [verificationEmail, setVerificationEmail] = useState<string | null>(null);
+  const [emailCode, setEmailCode] = useState("");
+  const awaitingCode = verificationEmail !== null && !intentId;
 
   function goNext() {
     setHistory((h) => [...h, step]);
@@ -161,13 +164,19 @@ export function CadastroWizard({
   }
 
   function patchContact(patch: Partial<WizardAnswers["contact"]>) {
+    if (patch.email !== undefined && patch.email.trim().toLowerCase() !== verificationEmail) {
+      setVerificationEmail(null);
+      setEmailCode("");
+      setRegisterError(null);
+      setShowLoginLink(false);
+    }
     setAnswers((a) => ({ ...a, contact: { ...a.contact, ...patch } }));
   }
 
   // Register the account on first-card submit, then advance. Idempotent from the UI's
   // side: once registered (intentId set), a second submit (e.g. after "Voltar") just
   // advances — the account already exists and its email can't be re-registered.
-  async function handleContactSubmit() {
+  async function handleContactSubmit(resend = false) {
     if (intentId) {
       goNext();
       return;
@@ -175,11 +184,19 @@ export function CadastroWizard({
     setRegisterError(null);
     setShowLoginLink(false);
     setRegistering(true);
+    const email = answers.contact.email.trim().toLowerCase();
     try {
+      if (email !== verificationEmail || resend) {
+        await requestSignupEmailCode(email, answers.contact.website);
+        setVerificationEmail(email);
+        setEmailCode("");
+        return;
+      }
       const { intentId: newIntentId, session } = await registerSignup({
         name: answers.contact.name.trim(),
         clinic_name: answers.contact.clinicName.trim(),
-        email: answers.contact.email.trim(),
+        email,
+        email_code: emailCode,
         whatsapp_phone: answers.contact.whatsappPhone.trim(),
         password: answers.contact.password,
         catalog_ids: plan.catalogIds,
@@ -189,11 +206,13 @@ export function CadastroWizard({
       // Persist the session immediately — the visitor is now logged in.
       saveSession(session);
       setIntentId(newIntentId);
-      setRegistering(false);
+      setEmailCode("");
       goNext();
     } catch (e) {
       const status = e instanceof ManageApiError ? e.status : 0;
-      if (status === 409) {
+      if (status === 400) {
+        setRegisterError("Código inválido ou expirado. Confira o código ou solicite um novo.");
+      } else if (status === 409) {
         setRegisterError("Você já tem conta Brain — entre para contratar.");
         setShowLoginLink(true);
       } else if (status === 422) {
@@ -201,8 +220,13 @@ export function CadastroWizard({
       } else if (status === 429) {
         setRegisterError("Muitas tentativas. Aguarde um instante e tente de novo.");
       } else {
-        setRegisterError("Não foi possível criar sua conta agora. Tente novamente.");
+        setRegisterError(
+          email !== verificationEmail || resend
+            ? "Não foi possível enviar o código agora. Tente novamente."
+            : "Não foi possível criar sua conta agora. Tente novamente.",
+        );
       }
+    } finally {
       setRegistering(false);
     }
   }
@@ -223,7 +247,11 @@ export function CadastroWizard({
           onChange={patchContact}
           planLabel={plan.label}
           planTagline={plan.tagline}
-          onSubmit={handleContactSubmit}
+          onSubmit={() => void handleContactSubmit()}
+          awaitingCode={awaitingCode}
+          emailCode={emailCode}
+          onEmailCodeChange={setEmailCode}
+          onResendCode={() => void handleContactSubmit(true)}
           submitting={registering}
           serverError={registerError}
           showLoginLink={showLoginLink}

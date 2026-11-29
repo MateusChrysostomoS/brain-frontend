@@ -171,6 +171,8 @@ export function PrecheckBillingSection({ session }: PrecheckBillingSectionProps)
         setUpgradeError(`Sua clínica já está no plano ${targetLabel}.`);
       } else if (status === 409 && detail === "no_active_subscription") {
         setUpgradeError("Sua clínica precisa de uma assinatura ativa para mudar de plano.");
+      } else if (status === 402 || detail === "payment_action_required") {
+        setUpgradeError("Confira a forma de pagamento da assinatura e tente novamente.");
       } else if (status === 422) {
         setUpgradeError("Não foi possível mudar de plano. Tente novamente.");
       } else {
@@ -324,9 +326,9 @@ export function PrecheckBillingSection({ session }: PrecheckBillingSectionProps)
       {confirmingTier && (
         <div className="pc-confirm">
           <p style={{ margin: 0 }}>
-            Deseja mudar para o plano PreCheck {confirmingTier.label}? Você poderá usar
-            mais pré-consultas assim que confirmar. A diferença de preço será calculada
-            de acordo com os dias restantes do período atual.
+            Deseja mudar para o plano PreCheck {confirmingTier.label}? A cobrança inicia um
+            novo ciclo e desconta o valor dos dias restantes do ciclo atual. A nova cota
+            será liberada após a confirmação do pagamento.
           </p>
           <div className="pc-confirm-actions">
             <button

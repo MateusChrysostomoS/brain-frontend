@@ -886,6 +886,7 @@ export type SignupRegisterPayload = {
   name: string;
   clinic_name: string;
   email: string;
+  email_code?: string;
   whatsapp_phone: string;
   // The password the visitor chooses on the FIRST card. Same policy the backend
   // enforces (>= 8 chars, at least one letter and one digit — schemas/signup.py).
@@ -906,6 +907,13 @@ export type SignupRegisterResult = {
   // visitor is registered and logged in the moment the first card is submitted.
   session: Session;
 };
+
+export async function requestSignupEmailCode(email: string, website?: string): Promise<void> {
+  await manageFetch<{ detail: string }>("/public/signup-email-code", {
+    method: "POST",
+    body: JSON.stringify({ email, website }),
+  });
+}
 
 // POST /public/signup-intents — REGISTERS the lead at the first card: brain-api creates
 // the tenant + owner user (with this password) + inert entitlement + linked intent, and

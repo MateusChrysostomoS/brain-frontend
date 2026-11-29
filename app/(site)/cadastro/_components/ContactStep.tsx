@@ -29,6 +29,10 @@ type ContactStepProps = {
   // Triggers the wizard's registration call (registerSignup + saveSession). ContactStep
   // validates locally first, then delegates the network round-trip to the wizard.
   onSubmit: () => void;
+  awaitingCode?: boolean;
+  emailCode?: string;
+  onEmailCodeChange?: (value: string) => void;
+  onResendCode?: () => void;
   // Registration in flight (wizard-owned) — disables the submit button.
   submitting: boolean;
   // Registration error surfaced by the wizard (409 existing account, 422, network).
@@ -50,6 +54,10 @@ export function ContactStep({
   planLabel,
   planTagline,
   onSubmit,
+  awaitingCode = false,
+  emailCode = "",
+  onEmailCodeChange,
+  onResendCode,
   submitting,
   serverError,
   showLoginLink,
@@ -137,9 +145,35 @@ export function ContactStep({
             value={value.email}
             onChange={(e) => onChange({ email: e.target.value })}
             autoComplete="email"
+            readOnly={submitting}
             required
           />
         </label>
+
+        {awaitingCode && (
+          <div>
+            <label className="field-l">
+              <span>Código de confirmação do e-mail</span>
+              <input
+                className="input"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="[0-9]{8}"
+                maxLength={8}
+                value={emailCode}
+                onChange={(e) => onEmailCodeChange?.(e.target.value)}
+                required
+              />
+            </label>
+            <p className="muted mt-s" role="status">
+              Confira sua caixa de entrada. Você pode pedir outro código após dois minutos.
+            </p>
+            <button type="button" className="btn btn--outline" onClick={onResendCode} disabled={submitting}>
+              Reenviar código
+            </button>
+          </div>
+        )}
 
         <label className="field-l">
           <span>WhatsApp da clínica</span>
@@ -206,7 +240,9 @@ export function ContactStep({
       <StepActions
         onBack={onBack}
         nextType="submit"
-        nextLabel={submitting ? "Criando conta…" : "Continuar"}
+        nextLabel={
+          submitting ? "Aguarde…" : awaitingCode ? "Confirmar e criar conta" : "Continuar"
+        }
         nextDisabled={submitting}
       />
     </form>
