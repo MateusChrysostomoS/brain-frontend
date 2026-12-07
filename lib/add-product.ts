@@ -21,7 +21,9 @@ export function planFamily(plan: string): ProductFamily | "both" | null {
   return null;
 }
 
-export type OwnedEntitlement = { precheck: boolean; secretaria: boolean; status: string };
+// `plan` is the clinic's CURRENT catalog plan. Required on purpose: decideCta must know
+// whether the live subscription is yearly, so every caller has to pass it.
+export type OwnedEntitlement = { precheck: boolean; secretaria: boolean; status: string; plan: string };
 
 export type CtaDecision =
   | { kind: "checkout" }
@@ -62,6 +64,9 @@ export function decideCta(ent: OwnedEntitlement | null, plan: string): CtaDecisi
   if (ent.status === "past_due") return { kind: "blocked", message: PAST_DUE_MESSAGE };
   if (ent.status === "trialing") return { kind: "blocked", message: TRIALING_MESSAGE };
   if (ent.status !== "active") return { kind: "checkout" };
+  // A live YEARLY subscription cannot take a monthly product through add-product (one
+  // subscription, two billing intervals; brain-api does not check this). Team only.
+  if (ent.plan === "secretaria_anual") return { kind: "blocked", message: SWITCH_PLAN_MESSAGE };
   return { kind: "add-product", product: family };
 }
 

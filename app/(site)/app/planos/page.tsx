@@ -28,12 +28,16 @@ import {
   ManageApiError,
   selectPersonalClinic,
   type Entitlements,
-  type PersonalAccount,
-  type PersonalMembership,
   type Session,
 } from "@/lib/manage-api";
 import { parseOffer, plansPagePath, type Offer } from "@/lib/offer-routing";
-import { offerAction, plansBoot, plansLoginHref, type PlansBoot } from "@/lib/plans-page";
+import {
+  offerAction,
+  plansLoginHref,
+  readPlansBoot,
+  type PlansBoot,
+  type PlansBootDeps,
+} from "@/lib/plans-page";
 import { BrandHeader } from "../../_components/BrandHeader";
 import ClinicAccountShell from "../../_components/ClinicAccountShell";
 import { FunnelLoadingCard } from "../../_components/FunnelCards";
@@ -54,24 +58,9 @@ export default function PlanosPage() {
   );
 }
 
-// Who is signed in, in the order that never picks a clinic silently:
-// 1. a clinic session already open in this tab (chosen here, or the clinic in use);
-// 2. the personal account, whose clinics are listed and one is CHOSEN;
-// 3. only then a clinic session resumed from the refresh cookie (legacy single-clinic
-//    login). An older cookie therefore never decides the clinic for an account that
-//    can be asked.
-async function readBoot(destination: string): Promise<PlansBoot> {
-  let session: Session | null = getSession();
-  let account: PersonalAccount | null = null;
-  let memberships: PersonalMembership[] | null = null;
-  const hasClinic = session !== null && (session.role === "admin" || session.tenantId !== "");
-  if (!hasClinic) {
-    account = await ensurePersonalAccount().catch(() => null);
-    if (account) memberships = await listPersonalMemberships();
-    else if (!session) session = await ensureSession().catch(() => null);
-  }
-  return plansBoot({ session, hasPersonalAccount: account !== null, memberships, destination });
-}
+// Boot order and failure handling live in readPlansBoot (lib/plans-page.ts): a failed
+// account probe rejects into the retry screen below, never into an older clinic cookie.
+const BOOT_DEPS: PlansBootDeps = { getSession, ensurePersonalAccount, listPersonalMemberships, ensureSession };
 
 function PlanosInner() {
   const router = useRouter();
@@ -90,7 +79,7 @@ function PlanosInner() {
     void (async () => {
       let next: PlansBoot;
       try {
-        next = await readBoot(destination);
+        next = await readPlansBoot(BOOT_DEPS, destination);
         // Exactly one clinic: it is the clinic, no question to ask.
         if (next.kind === "select") {
           await selectPersonalClinic(next.userId);

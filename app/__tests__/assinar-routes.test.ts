@@ -60,7 +60,9 @@ describe("/app/planos logged-in plans page (TASK-115)", () => {
   it("decides the clinic with plansBoot and each card with offerAction", () => {
     expect(exists(PLANOS)).toBe(true);
     const src = code(PLANOS);
-    expect(src).toContain("plansBoot(");
+    // The page boots through readPlansBoot, which is where plansBoot( is applied.
+    expect(src).toMatch(/[pP]lansBoot\(/);
+    expect(code("lib/plans-page.ts")).toMatch(/readPlansBoot[\s\S]*return plansBoot\(/);
     expect(src).toContain("offerAction(");
     expect(src).toContain("PlanCheckoutCta");
   });
@@ -77,5 +79,11 @@ describe("/app/planos logged-in plans page (TASK-115)", () => {
 
   it("asks the launch gate before offering a purchase", () => {
     expect(code(PLANOS)).toContain("isPurchaseGated(");
+  });
+
+  it("boots through readPlansBoot and never swallows the account probe error", () => {
+    const src = code(PLANOS);
+    expect(src).toContain("readPlansBoot(");
+    expect(src).not.toMatch(/ensurePersonalAccount\(\)\s*\.catch/);
   });
 });

@@ -12,7 +12,7 @@ import {
   isPlanSwitchOnly,
   LIVE_SUBSCRIPTION_STATUSES,
 } from "./add-product";
-import type { Entitlements, PersonalMembership, Session } from "./manage-api";
+import type { Entitlements, PersonalAccount, PersonalMembership, Session } from "./manage-api";
 import { PLANS_PAGE_PATH, plansDestination, type OfferPlanId } from "./offer-routing";
 
 export type OfferAction =
@@ -75,4 +75,32 @@ export function plansBoot(input: {
   if (clinics.length === 0) return { kind: "no-clinic" };
   if (clinics.length === 1) return { kind: "select", userId: clinics[0].userId };
   return { kind: "choose-clinic", clinics };
+}
+
+export type PlansBootDeps = {
+  getSession: () => Session | null;
+  ensurePersonalAccount: () => Promise<PersonalAccount | null>;
+  listPersonalMemberships: () => Promise<PersonalMembership[]>;
+  ensureSession: () => Promise<Session | null>;
+};
+
+// Who is signed in, in the order that never picks a clinic silently:
+// 1. a clinic session already open in this tab (chosen here, or the clinic in use);
+// 2. the personal account, whose clinics are listed and one is CHOSEN;
+// 3. only then a clinic session resumed from the refresh cookie (legacy single-clinic
+//    login), so an older cookie never decides the clinic for an account that can be asked.
+// A FAILED account probe (network, 5xx) is not "no account": it rejects, and the page
+// shows its retry screen instead of falling through to step 3. The resume itself
+// answers null on 401, which is the only "no account" there is.
+export async function readPlansBoot(deps: PlansBootDeps, destination: string): Promise<PlansBoot> {
+  let session = deps.getSession();
+  let account: PersonalAccount | null = null;
+  let memberships: PersonalMembership[] | null = null;
+  const hasClinic = session !== null && (session.role === "admin" || session.tenantId !== "");
+  if (!hasClinic) {
+    account = await deps.ensurePersonalAccount();
+    if (account) memberships = await deps.listPersonalMemberships();
+    else if (!session) session = await deps.ensureSession().catch(() => null);
+  }
+  return plansBoot({ session, hasPersonalAccount: account !== null, memberships, destination });
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Entitlements, PersonalMembership, Session } from "../manage-api";
 import type { OfferPlanId } from "../offer-routing";
-import { offerAction, plansBoot } from "../plans-page";
+import { offerAction, plansBoot, readPlansBoot, type PlansBootDeps } from "../plans-page";
 import { PLANS_PAGE_OFFERS } from "../../app/(site)/app/planos/offers";
 
 // TASK-115 / Plan 4 Task 5 — the logged-in plans page /app/planos. A purchase starts
@@ -33,6 +33,8 @@ describe("offerAction", () => {
     [ent({ status: "trialing" }), "secretaria_basico", false, "blocked"],
     [ent({}), "precheck_advanced", false, "contact"],
     [ent({}), "secretaria_basico", true, "gated"],
+    [ent({ plan: "secretaria_anual", precheck: false, secretaria: true }), "precheck_basic", false, "blocked"],
+    [ent({ plan: "secretaria_anual", precheck: false, secretaria: true, status: "canceled" }), "precheck_basic", false, "checkout"],
   ])("offerAction(%j, %s, gated=%s) -> %s", (e, plan, gated, kind) =>
     expect(offerAction(e, plan, gated).kind).toBe(kind));
 
@@ -143,5 +145,51 @@ describe("PLANS_PAGE_OFFERS", () => {
 
   it("each card shows the pricing entry that sells that plan", () => {
     for (const { plan, pricing } of PLANS_PAGE_OFFERS) expect(pricing.catalogIds).toEqual([plan]);
+  });
+});
+
+// Review Focus 2: the boot must not treat a failed personal-account probe (network, 5xx)
+// as "no account" — that would fall through to an older clinic cookie and buy for that
+// clinic without asking. Only a clean "no account" (null, which the resume returns on
+// 401) may fall through.
+describe("readPlansBoot", () => {
+  const clinicSession: Session = { token: "old", tenantId: "t-old", email: "a@b.c", role: "manager" };
+  const membership = (id: string): PersonalMembership => ({ userId: id, tenantId: `t-${id}`, clinicName: id, status: "active" });
+  function deps(over: Partial<PlansBootDeps>): PlansBootDeps & { cookieReads: number } {
+    const d = {
+      cookieReads: 0,
+      getSession: () => null,
+      ensurePersonalAccount: async () => null,
+      listPersonalMemberships: async () => [],
+      ensureSession: async () => { d.cookieReads++; return clinicSession; },
+      ...over,
+    };
+    return d;
+  }
+
+  it("a failed account probe reaches the retry screen, never the cookie clinic", async () => {
+    const d = deps({ ensurePersonalAccount: async () => { throw new Error("network"); } });
+    await expect(readPlansBoot(d, "/app/planos")).rejects.toThrow("network");
+    expect(d.cookieReads).toBe(0);
+  });
+
+  it("a multi-clinic account is asked even when an older clinic cookie exists", async () => {
+    const d = deps({
+      ensurePersonalAccount: async () => ({ email: "a@b.c", name: "A" }),
+      listPersonalMemberships: async () => [membership("a"), membership("b")],
+    });
+    expect((await readPlansBoot(d, "/app/planos")).kind).toBe("choose-clinic");
+    expect(d.cookieReads).toBe(0);
+  });
+
+  it("no account at all (401 -> null) falls back to the clinic cookie", async () => {
+    const d = deps({});
+    expect(await readPlansBoot(d, "/app/planos")).toEqual({ kind: "ready" });
+    expect(d.cookieReads).toBe(1);
+  });
+
+  it("a clinic session already open in this tab is used without probing", async () => {
+    const d = deps({ getSession: () => clinicSession, ensurePersonalAccount: async () => { throw new Error("must not run"); } });
+    expect(await readPlansBoot(d, "/app/planos")).toEqual({ kind: "ready" });
   });
 });

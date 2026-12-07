@@ -34,8 +34,9 @@ describe("planFamily", () => {
 });
 
 describe("decideCta", () => {
-  const onlySecretaria = { precheck: false, secretaria: true, status: "active" };
-  const onlyPrecheck = { precheck: true, secretaria: false, status: "active" };
+  const onlySecretaria = { precheck: false, secretaria: true, status: "active", plan: "secretaria_basico" };
+  const onlyPrecheck = { precheck: true, secretaria: false, status: "active", plan: "precheck_basic" };
+  const yearly = { precheck: false, secretaria: true, status: "active", plan: "secretaria_anual" };
 
   it("offers add-product in both directions for a clinic with exactly one product", () => {
     expect(decideCta(onlySecretaria, "precheck_basic")).toEqual({ kind: "add-product", product: "precheck" });
@@ -44,9 +45,9 @@ describe("decideCta", () => {
 
   it("keeps the normal checkout for a clinic with no product, the same product, both, or the combo card", () => {
     expect(decideCta(null, "precheck_basic")).toEqual({ kind: "checkout" });
-    expect(decideCta({ precheck: false, secretaria: false, status: "inactive" }, "precheck_basic")).toEqual({ kind: "checkout" });
+    expect(decideCta({ precheck: false, secretaria: false, status: "inactive", plan: "free" }, "precheck_basic")).toEqual({ kind: "checkout" });
     expect(decideCta(onlyPrecheck, "precheck_advanced")).toEqual({ kind: "checkout" }); // tier swap is the billing page's job
-    expect(decideCta({ precheck: true, secretaria: true, status: "active" }, "precheck_basic")).toEqual({ kind: "checkout" });
+    expect(decideCta({ precheck: true, secretaria: true, status: "active", plan: "complete_clinic_combo" }, "precheck_basic")).toEqual({ kind: "checkout" });
     // A combo card for a clinic WITHOUT a live subscription is still a normal checkout.
     expect(decideCta({ ...onlySecretaria, status: "canceled" }, "complete_clinic_combo")).toEqual({ kind: "checkout" });
   });
@@ -67,6 +68,27 @@ describe("decideCta", () => {
   it("a dead subscription buys the yearly plan through the normal checkout", () => {
     expect(decideCta({ ...onlyPrecheck, status: "canceled" }, "secretaria_anual")).toEqual({ kind: "checkout" });
     expect(decideCta(null, "secretaria_anual")).toEqual({ kind: "checkout" });
+  });
+
+  // Review fix: a live YEARLY subscription must not get a monthly product added to it
+  // (brain-api has no interval check), whatever card is looked at.
+  it("never adds a monthly product onto a live yearly subscription", () => {
+    const switchPlan = { kind: "blocked", message: "Para mudar de plano, fale com a equipe." };
+    expect(decideCta(yearly, "precheck_basic")).toEqual(switchPlan);
+    expect(decideCta(yearly, "precheck_start")).toEqual(switchPlan);
+    expect(decideCta(yearly, "precheck_advanced")).toEqual(switchPlan);
+  });
+
+  it("leaves a non-live yearly clinic and monthly clinics as they were", () => {
+    expect(decideCta({ ...yearly, status: "canceled" }, "precheck_basic")).toEqual({ kind: "checkout" });
+    expect(decideCta({ ...yearly, status: "inactive" }, "precheck_basic")).toEqual({ kind: "checkout" });
+    expect(decideCta(onlySecretaria, "precheck_basic")).toEqual({ kind: "add-product", product: "precheck" });
+    expect(decideCta(onlyPrecheck, "secretaria_basico")).toEqual({ kind: "add-product", product: "secretaria" });
+    // The existing trialing / past-due copy still wins where it applied before.
+    expect(decideCta({ ...yearly, status: "trialing" }, "precheck_basic")).toEqual({
+      kind: "blocked",
+      message: "Disponível quando o período de teste terminar.",
+    });
   });
 
   it("lists the live subscription statuses", () => {
