@@ -73,7 +73,7 @@ describe("labels and contact transitions", () => {
     expect(STAGE_LABEL).toEqual({
       verified: "E-mail confirmado",
       checkout_started: "Foi para o pagamento",
-      subscribed: "Assinou (teste grátis)",
+      subscribed: "Assinou",
       paid: "Pagou",
       lost: "Perdido",
     });

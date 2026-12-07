@@ -32,7 +32,7 @@ export function inboundLeadsQuery({
 export const STAGE_LABEL: Record<InboundLeadStage, string> = {
   verified: "E-mail confirmado",
   checkout_started: "Foi para o pagamento",
-  subscribed: "Assinou (teste grátis)",
+  subscribed: "Assinou", // courtesy-coupon subscriptions count too, so no "(teste grátis)"
   paid: "Pagou",
   lost: "Perdido",
 };
