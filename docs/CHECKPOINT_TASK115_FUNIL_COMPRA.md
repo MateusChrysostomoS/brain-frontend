@@ -7,7 +7,8 @@ Especificação: `tasks/TASK-115/SPEC.md` (a seção 9 prevalece) e `tasks/TASK-
 **Portão de lançamento fechado nesta branch.** `PRODUCT_LAUNCHED` (`app/(site)/_lib/launch.ts`) continua `false` aqui: os três planos da
 secretarIA aparecem com preço, mas o botão leva à lista de espera ("Falar com a equipe"). A virada para `true` é um commit de uma linha em
 **outra branch**, `task/TASK-115-launch-flip`, que só entra em `main` como último passo da liberação (Plano 5, passo 5).
-SHA da branch de virada: `<preencher na Task 10 — ainda não criada>`.
+Branch da virada: `task/TASK-115-launch-flip`; o SHA do commit dela está registrado em
+`C:\TECH\BRAIN\tasks\TASK-115\results\plan4-implementer.md` (não é escrito aqui: não dá para saber antes do commit e mudaria esta branch).
 
 ## O que entrou aqui (âncoras por nome, não por linha)
 
