@@ -5,7 +5,8 @@ TASK-115, Plano 4 (de 5). Estado: **LOCAL** — commitado na branch `task/TASK-1
 Especificação: `tasks/TASK-115/SPEC.md` (a seção 9 prevalece) e `tasks/TASK-115/PLAN_4_FRONTEND_FUNNEL.md`, no repo de orquestração BRAIN.
 
 **Portão de lançamento fechado nesta branch.** `PRODUCT_LAUNCHED` (`app/(site)/_lib/launch.ts`) continua `false` aqui: os três planos da
-secretarIA aparecem com preço, mas o botão leva à lista de espera ("Falar com a equipe"). A virada para `true` é um commit de uma linha em
+secretarIA aparecem com preço, mas na landing o botão "Falar com a equipe" leva ao formulário de contato (`#contato`); só `/assinar` e
+`/cadastro` mostram a lista de espera para um link direto de plano da secretarIA. A virada para `true` é um commit de uma linha em
 **outra branch**, `task/TASK-115-launch-flip`, que só entra em `main` como último passo da liberação (Plano 5, passo 5).
 Branch da virada: `task/TASK-115-launch-flip`; o SHA do commit dela está registrado em
 `C:\TECH\BRAIN\tasks\TASK-115\results\plan4-implementer.md` (não é escrito aqui: não dá para saber antes do commit e mudaria esta branch).
@@ -25,8 +26,8 @@ Branch da virada: `task/TASK-115-launch-flip`; o SHA do commit dela está regist
    `plansDestination` (só aceita o que passa por `safeNextPath` e tem caminho exatamente `/app/planos`; devolve a URL **reconstruída**, nunca o
    texto recebido). `resolvePlan` (`cadastro/lib/plans.ts`) e `anonymousCheckoutRoute` (`lib/checkout-cta.ts`) passaram a delegar a `parseOffer`.
 3. **Pergunta "Você já tem conta na Brain?".** Rota estática nova `/assinar` (`app/(site)/assinar/page.tsx`, decisão pura em
-   `assinarView` de `view.ts`, precedência `planos` > `invalid` > `waitlist` > `question`; `probeSignedIn` trata conta pessoal viva como
-   logada, ver R4). `/cadastro` sem `novo=1` (e `/secretaria/cadastro`, que o reexporta) redireciona para `/assinar` mantendo os parâmetros
+   `assinarView` de `view.ts`, precedência `planos` > `invalid` > `waitlist` > `question`; `probeSignedIn` (`lib/plans-page.ts`) trata conta
+   pessoal viva como logada, ver R4, e pergunta a conta pessoal **antes** do cookie de clínica, ver R16). `/cadastro` sem `novo=1` (e `/secretaria/cadastro`, que o reexporta) redireciona para `/assinar` mantendo os parâmetros
    permitidos (`cadastroGateRedirect`); o link antigo do PreCheck (`/cadastro?plan=precheck_basic&precheck_template_slug=cardiologia`) chega ao
    wizard com o slug intacto. Cartões de apoio extraídos para `app/(site)/_components/FunnelCards.tsx` e `BrandHeader.tsx`.
 4. **Login que serve qualquer tipo de conta no caminho dos planos.** `app/(SignOut)/login/page.tsx`: com `next` aceito por `plansDestination`,
@@ -38,7 +39,8 @@ Branch da virada: `task/TASK-115-launch-flip`; o SHA do commit dela está regist
    conta pessoal, depois o cookie de renovação); `offerAction` decide o que cada cartão pode fazer (gated, atual, checkout, add-product,
    bloqueado, falar com a equipe). Página e cartões em `app/(site)/app/planos/{page.tsx,offers.ts,planos.css}`. Em `lib/add-product.ts`:
    `LIVE_SUBSCRIPTION_STATUSES`, `isPlanSwitchOnly`, `SWITCH_PLAN_MESSAGE` e a regra nova de `decideCta` (assinatura viva nunca vai para um
-   segundo checkout; anual e combo só pela equipe; clínica com plano anual não recebe add-product). `PlanCheckoutCta` ganhou
+   segundo checkout; anual e combo só pela equipe; clínica com plano anual vivo, em qualquer status vivo, não recebe add-product). Cartão
+   comprável que inclui a secretarIA mostra `NO_TRIAL_NOTE` ("Sem período de teste…", `noTrialNote`, R15). `PlanCheckoutCta` ganhou
    `checkoutAudience`/`showsTrialNotice` (R2) e `checkoutErrorMessage` trata 403 `billing_role_required`.
 6. **Cadastro genérico da Brain.** `ContactStep` sem texto de privacidade e com rótulos genéricos; `nextStepId` saiu de `CadastroWizard.tsx` para
    `app/(site)/cadastro/lib/steps.ts` (secretarIA Mensal/Anual passam por `addons`, o combo vai direto ao explicador do período de teste);
@@ -89,7 +91,7 @@ Migrações do brain-api (`0045`, depois `0046`+) → brain-api (Planos 1 e 2) �
 quebrar: o funil do PreCheck funciona, "Aceitar e entrar" entra mesmo se a gravação falhar (R9) e a aba Cadastros mostra erro até as rotas existirem.
 O nginx já serve as duas rotas novas (`try_files $uri $uri.html $uri/`); nenhum ajuste de Dockerfile ou nginx.
 
-## Decisões tomadas na construção (R1 a R13)
+## Decisões tomadas na construção (R1 a R17)
 
 | # | Decisão | Custo se estiver errada |
 |---|---|---|
@@ -106,17 +108,20 @@ O nginx já serve as duas rotas novas (`try_files $uri $uri.html $uri/`); nenhum
 | R11 | O resumo do cadastro mostra "+ R$ 5 por consulta marcada" para qualquer seleção com secretarIA (o comprador do combo não via isso dentro do cadastro) | remover uma linha |
 | R12 | Ações do lead dizem "Marcar como convertido" (não "Converter em tenant", que sugeriria que uma clínica é criada) | um rótulo |
 | R13 | Id de add-on no cartão do lead mostra o nome do add-on, não "Plano contratado" | um rótulo |
+| R14 | Excluir lead diz a verdade (SPEC 10.6): sai só a linha do lead; conta e clínica da pessoa continuam e são apagadas à parte. O botão continua "Excluir (LGPD)" | uma frase |
+| R15 | `/app/planos` mostra uma linha honesta nos cartões compráveis com secretarIA: compra de quem já tem conta não tem período de teste, a cobrança começa ao confirmar (o checkout do logado não tem teste, Plano 2). Aviso da landing intacto | remover uma linha |
+| R16 | `/assinar` pergunta a conta pessoal **antes** do cookie de clínica, então um cookie antigo nunca escolhe a clínica em silêncio em `/app/planos`; teste do caminho combinado. Sem controle "Trocar de clínica" agora (tela nova, fora do plano) | quem tem várias clínicas poderia comprar para a clínica mostrada ("Clínica: X") sem poder trocar naquela página |
+| R17 | Etapa `subscribed` do lead diz "Assinou" (assinatura por cupom de cortesia também conta; "(teste grátis)" podia ser falso) | um rótulo |
 
 ## Pendências menores adiadas (nenhuma bloqueia)
 
-- **`/assinar`:** `probeSignedIn` só tem guarda de fonte, e uma sonda que nunca responde não tem tempo limite; comentários antigos (cabeçalho de `plans.ts`,
-  `LaunchWaitlistForm`/`LaunchWaitlistModal`, `PlanCheckoutCta`) ainda dizem que o anônimo vai para `/cadastro`.
+- **`/assinar`:** uma sonda que nunca responde não tem tempo limite; comentários de `LaunchWaitlistForm`/`LaunchWaitlistModal` ainda dizem que o anônimo vai
+  para `/cadastro` (fora do escopo).
 - **Login:** o caminho `requires_password_change` envia a senha duas vezes e deixa sessão sem clínica (igual ao caminho existente de role-home; a página de planos
   pode devolver para o login); falta teste de comportamento do ramo; admin no caminho dos planos vê "E-mail ou senha incorretos"; "Esqueci a senha" perde o destino
   dos planos.
 - **`/app/planos`:** `?intencao=nova-clinica` digitado à mão leva "Contratar" para `/criar-clinica`; os add-ons da oferta não vão para o checkout do logado;
-  401 em `listPersonalMemberships` mostra "verifique a conexão" sem saída; clínica anual em `trialing`/`past_due`/`unpaid` ainda recebe as mensagens antigas
-  (aplicar o bloqueio anual a todo status vivo, acima das checagens de status em `decideCta`); regex negativa vazia em `assinar-routes.test.ts`.
+  401 em `listPersonalMemberships` mostra "verifique a conexão" sem saída.
   **Pré-existente:** o refresh de 401 em `manageFetch` adota a clínica do cookie sem checar `tenantId` (uma ação de cobrança pode rodar para outra clínica que a
   mostrada, após trocar de clínica em outra aba): candidato a tarefa própria.
 - **Cadastros e vitrine:** `plans.ts` tem cast e guarda `!meta` mortos, `ResolvedPlan.planId` poderia ser `OfferPlanId`, a regex do slug está duplicada em
@@ -124,9 +129,14 @@ O nginx já serve as duas rotas novas (`try_files $uri $uri.html $uri/`); nenhum
 - **Pós-pagamento (`/checkout/sucesso`):** sessão morta com Portal sem endereço utilizável pode cair em `/login` em vez de `/app/billing`; duplo clique rápido pode enviar a
   aceitação duas vezes (falta guarda por ref); aceitação mais lenta que 5 s é abortada pela navegação (`keepalive: true` ajudaria); `checkout-sucesso.test.ts`
   simula hooks por posição (frágil).
-- **Admin:** comentário de `lib/signup-addon-labels.ts` desatualizado (diz bater com "Módulos ativos"; `ADDON_LABELS` de `billing-copy.ts` hoje diz "Relatórios detalhados da clínica"
-  e o mapa diz "Dashboard Avançado": reconciliar ou reescrever); `lib/inbound-leads.ts` mistura rótulos, query e reducer; `formatDate` quase duplicado; sem botão de tentar de
+- **Admin:** `lib/inbound-leads.ts` mistura rótulos, query e reducer; `formatDate` quase duplicado; sem botão de tentar de
   novo se a primeira carga falhar; sem guarda de desmontagem (inofensivo no React 19); testes da view simulam `useCallback`/`useEffect`; abas aninhadas sem painéis.
+
+## Próximas tarefas (follow-ups, não feitos aqui)
+
+- Controle "Trocar de clínica" em `/app/planos` para quem tem várias clínicas (hoje a página mostra "Clínica: X" sem troca; ver R16).
+- `keepalive: true` na chamada de aceitação de privacidade, para ela não ser abortada pela navegação depois de 5 s.
+- O refresh de 401 em `manageFetch` adota a clínica que o cookie tiver, sem checar `tenantId` (pré-existente; tarefa própria).
 
 ## Itens em aberto para o dono
 
@@ -139,10 +149,14 @@ O nginx já serve as duas rotas novas (`try_files $uri $uri.html $uri/`); nenhum
    Plano 2 cria essa assinatura em modo flexível (intervalos mistos) e depende de ser liberado antes deste repo.
 5. **A tela admin Cadastros não está provada em navegador** até as rotas `/admin/inbound-leads` existirem no brain-api (no momento desta escrita o worktree do brain-api tinha o registro do
    lead, a aceitação de privacidade e o webhook, mas ainda não essas rotas).
+6. **(h) Cliente que já tem conta e compra a secretarIA em `/app/planos` também deveria ganhar a janela de teste do WhatsApp?** Hoje paga na hora, e a página agora diz
+   isso ("Sem período de teste…", R15). A landing promete "Sem cobrança agora" só para conta nova.
+7. **(i) O add-on de analytics tem dois nomes no código:** "Dashboard Avançado" (cadastro e admin) e "Relatórios detalhados da clínica" (`/app/billing`). Escolher um.
+8. **(j) Excluir um lead remove só a linha do lead,** não os dados da conta da pessoa (SPEC 10.6). Apagar a conta/clínica por LGPD é um passo à parte (R14).
 
 ## Validação (2026-12-07, a partir de `C:\TECH\...`)
 
-- `npm test`: **39 arquivos / 534 testes**, todos passando (a base em `main` `2c004f4` era 24 arquivos / 349 testes).
+- `npm test`: **39 arquivos / 552 testes**, todos passando, depois da rodada de correções da revisão final (R14 a R17); a base em `main` `2c004f4` era 24 arquivos / 349 testes.
 - `.\node_modules\.bin\tsc.cmd --noEmit`: exit 0.
 - `npm run build` (sem `NEXT_PUBLIC_*`): "Compiled successfully", 33 páginas estáticas; `out\assinar\index.html` e `out\app\planos\index.html` existem; a string
   `Program Files` aparece em **0** dos 111 arquivos de `out\_next\static` (e em nenhum HTML/TXT de `out`).
