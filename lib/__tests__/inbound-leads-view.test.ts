@@ -212,7 +212,7 @@ describe("InboundLeadsView", () => {
     buttons("Excluir (LGPD)")[0].props.onClick();
     await settle();
     expect(confirm).toHaveBeenCalledWith(
-      "Excluir este cadastro? Os dados da pessoa serão apagados e isso não pode ser desfeito.",
+      "Remover este cadastro da lista de leads? Se a pessoa criou conta ou clínica, esses dados continuam e precisam ser apagados à parte. Isso não pode ser desfeito.",
     );
     expect(h.remove).not.toHaveBeenCalled();
 

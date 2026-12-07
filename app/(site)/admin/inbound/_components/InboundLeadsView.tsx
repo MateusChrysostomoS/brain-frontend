@@ -54,8 +54,10 @@ const CONTACT_TONE: Record<InboundContactStatus, BadgeTone> = {
   dismissed: "muted",
 };
 
+// Deleting a lead removes ONLY the lead row (SPEC §10.6): an account or clinic the
+// person created stays and is erased separately, so the text must not promise more.
 const DELETE_CONFIRM =
-  "Excluir este cadastro? Os dados da pessoa serão apagados e isso não pode ser desfeito.";
+  "Remover este cadastro da lista de leads? Se a pessoa criou conta ou clínica, esses dados continuam e precisam ser apagados à parte. Isso não pode ser desfeito.";
 
 // A catalog id is a plan or an add-on; only one that is neither gets the generic plan text.
 function catalogLabel(id: string): string {

@@ -1788,7 +1788,8 @@ export function adminPatchInboundLead(
   );
 }
 
-// IRREVERSIBLE: erases the person's data (204, no body).
+// IRREVERSIBLE: removes ONLY the lead row (204, no body). An account or clinic the
+// person created stays and is erased separately (SPEC §10.6).
 export function adminDeleteInboundLead(session: Session, id: string): Promise<void> {
   return manageFetch<void>(
     `/admin/inbound-leads/${encodeURIComponent(id)}`,
