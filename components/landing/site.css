@@ -845,9 +845,6 @@ body:has(> .site) {
   box-shadow: var(--mk-shadow-card);
   overflow: hidden;
 }
-.mk-plans--2 {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
 .mk-plan {
   display: flex;
   flex-direction: column;
@@ -890,6 +887,21 @@ body:has(> .site) {
 .mk-plan__price--text .mk-plan__unit {
   flex-basis: 100%;
 }
+/* A charge on top of the price: full ink, so it is not read as fine print. */
+.mk-plan__usage {
+  margin-top: 8px;
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--mk-ink);
+}
+.mk-plan__discount {
+  align-self: flex-start;
+  margin-top: 10px;
+  background: var(--mk-green-bg);
+  box-shadow: none;
+  color: var(--mk-green);
+}
 .mk-plan__feats {
   flex: 1;
   margin: 22px 0 26px;
@@ -922,14 +934,16 @@ body:has(> .site) {
   justify-content: center;
   gap: 8px;
   width: 100%;
-  height: 44px;
-  padding: 0 18px;
+  min-height: 44px;
+  padding: 8px 18px;
   border: 0;
   border-radius: 10px;
   font-family: var(--mk-sans);
   font-size: 15px;
   font-weight: 600;
-  line-height: 1;
+  line-height: 1.25;
+  white-space: normal;
+  text-align: center;
   transform: none;
   transition-property: background-color, box-shadow, color, scale;
   transition-duration: 160ms;
@@ -2095,8 +2109,7 @@ select.mk-input {
   .mk-step + .mk-step {
     padding: 28px 0 0;
   }
-  .mk-plans,
-  .mk-plans--2 {
+  .mk-plans {
     grid-template-columns: minmax(0, 1fr);
   }
   .mk-plan + .mk-plan {

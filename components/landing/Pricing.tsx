@@ -1,7 +1,8 @@
-// Pricing for the home page (#planos). Amounts, units and bullets come from
-// app/(site)/_lib/pricing.ts — the one place they live, shared with /cadastro —
-// and every buy button is still PlanCheckoutCta, so checkout, the add-product
-// dialog and the secretarIA launch gate behave exactly as before.
+// Pricing for the home page (#planos). Amounts, units, notes and bullets come from
+// app/(site)/_lib/pricing.ts — the one place they live, shared with /cadastro.
+// Every buy button is PlanCheckoutCta (checkout and the add-product dialog), except
+// that a secretarIA-bearing card links to the contact form while the launch gate
+// is closed.
 
 import type { ReactNode } from "react";
 import Link from "next/link";
@@ -34,6 +35,8 @@ function Plan({
         <span className="mk-plan__amount">{plan.amount}</span>
         <span className="mk-plan__unit">{plan.unit}</span>
       </p>
+      {plan.usageNote && <p className="mk-plan__usage">{plan.usageNote}</p>}
+      {plan.discountNote && <span className="mk-tag mk-plan__discount">{plan.discountNote}</span>}
       <ul className="mk-plan__feats">
         {plan.features.map((f) => (
           <li key={f}>
@@ -49,11 +52,29 @@ function Plan({
 
 const tier = (name: string) => name.replace(/^PreCheck\s+/, "");
 
+// "secretarIA Mensal" as the wordmark followed by "Mensal".
+const secretariaName = (plan: PricingPlan) => (
+  <span>
+    <SecretariaMark /> {plan.name.replace(/^secretarIA\s+/, "")}
+  </span>
+);
+
+type SecretariaOfferId = "secretaria_basico" | "secretaria_anual" | "complete_clinic_combo";
+
+// Ready in the Portal (owner, 2026-11-06), but the self-service checkout is still
+// gated (it sells the WhatsApp-based setup), so while the gate is on the way in is
+// the team, not a waitlist. Flipping PRODUCT_LAUNCHED restores the checkout button.
+const secretariaCta = (id: SecretariaOfferId, label: string) =>
+  isPurchaseGated([id]) ? (
+    <a href="#contato" className="mk-btn mk-btn--primary mk-btn--block">
+      Falar com a equipe
+    </a>
+  ) : (
+    <PlanCheckoutCta plan={id} catalogIds={[id]} label={label} />
+  );
+
 export function Pricing() {
-  // While secretarIA is behind the launch gate its card points to the team
-  // (contact form). Flipping PRODUCT_LAUNCHED restores the checkout button.
-  const secretariaIds = PRICING.secretaria.catalogIds ?? [];
-  const secretariaGated = isPurchaseGated(["secretaria_basico", ...secretariaIds]);
+  const secretariaGated = isPurchaseGated(["secretaria_basico", "secretaria_anual", "complete_clinic_combo"]);
 
   return (
     <section id="planos" className="mk-section" aria-labelledby="planos-t">
@@ -64,8 +85,11 @@ export function Pricing() {
             Preço claro, por produto.
           </h2>
           <p className="mk-lead">
-            O PreCheck tem três faixas, pelo volume de pré-consultas do mês, e pode ser contratado
-            aqui mesmo. A secretarIA é cobrada pelo uso; para contratar, fale com a equipe.
+            O PreCheck tem três faixas, pelo volume de pré-consultas do mês. A secretarIA tem plano
+            mensal ou anual, mais R$ 5 por consulta marcada por ela.{" "}
+            {secretariaGated
+              ? "Para contratar a secretarIA, fale com a equipe."
+              : "Tudo pode ser contratado aqui mesmo."}
           </p>
         </div>
 
@@ -120,37 +144,21 @@ export function Pricing() {
                 secretarIA e pacote completo
               </h3>
             </div>
-            <div className="mk-plans mk-plans--2">
+            <div className="mk-plans">
               <Plan
                 plan={PRICING.secretaria}
-                name={<SecretariaMark />}
+                name={secretariaName(PRICING.secretaria)}
                 badge={<StatusTag status="live" label="Disponível" />}
-                cta={
-                  // Ready in the Portal (owner, 2026-11-06), but the self-service
-                  // checkout is still gated (it sells the WhatsApp-based setup), so
-                  // while the gate is on the way in is the team, not a waitlist.
-                  secretariaGated ? (
-                    <a href="#contato" className="mk-btn mk-btn--primary mk-btn--block">
-                      Falar com a equipe
-                    </a>
-                  ) : (
-                    <PlanCheckoutCta
-                      plan="secretaria_basico"
-                      catalogIds={secretariaIds}
-                      label="Contratar secretarIA"
-                    />
-                  )
-                }
+                cta={secretariaCta("secretaria_basico", "Contratar mensal")}
+              />
+              <Plan
+                plan={PRICING.secretariaAnual}
+                name={secretariaName(PRICING.secretariaAnual)}
+                cta={secretariaCta("secretaria_anual", "Contratar anual")}
               />
               <Plan
                 plan={PRICING.combo}
-                cta={
-                  // This section has no checkout button for the combo yet: it
-                  // goes to the contact form.
-                  <a href="#contato" className="mk-btn mk-btn--secondary mk-btn--block">
-                    Falar com um consultor
-                  </a>
-                }
+                cta={secretariaCta("complete_clinic_combo", "Contratar PreCheck + secretarIA")}
               />
             </div>
           </div>
