@@ -1,7 +1,7 @@
 "use client";
 
 // PlanStep — o PRIMEIRO card do /cadastro sempre que a família do plano tem mais
-// de uma faixa comprável (hoje: PreCheck Basic e Advanced).
+// de uma opção comprável: as faixas do PreCheck, ou a secretarIA mensal/anual.
 //
 // Antes deste passo o plano era o que o link trazia, e ninguém trazia escolha: a
 // vitrine do PreCheck (/comecar) monta todo `checkoutHref` com
@@ -16,7 +16,7 @@
 // "Voltar" do ContactStep some assim que o registro acontece.
 
 import { StepHeading, StepActions } from "./WizardShell";
-import type { PlanChoice } from "../lib/plans";
+import { isPrecheckPlan, type PlanChoice } from "../lib/plans";
 
 type PlanStepProps = {
   choices: PlanChoice[];
@@ -25,16 +25,26 @@ type PlanStepProps = {
   onNext: () => void;
 };
 
+// The choice means something different in each family: PreCheck tiers differ in
+// monthly volume, the two secretarIA plans only in how the fixed price is paid.
+const PRECHECK_HEADING = {
+  title: "Escolha o seu plano.",
+  desc: "Todas as faixas trazem o PreCheck completo — a diferença é quantas pré-consultas entram por mês.",
+};
+const SECRETARIA_HEADING = {
+  title: "Como você quer pagar?",
+  desc: "A secretarIA é a mesma nos dois planos: muda só se o valor fixo é pago por mês ou por ano.",
+};
+
 export function PlanStep({ choices, selectedId, onSelect, onNext }: PlanStepProps) {
+  const heading = choices.some(isPrecheckPlan) ? PRECHECK_HEADING : SECRETARIA_HEADING;
+
   return (
     <div>
-      {/* Copy sem contagem de propósito: "Os dois" virou mentira no dia em que a
-          terceira faixa entrou (2026-09-03), e a lista aqui é montada por
+      {/* Copy do PreCheck sem contagem de propósito: "Os dois" virou mentira no dia
+          em que a terceira faixa entrou (2026-09-03), e a lista aqui é montada por
           `planChoices` — quem escreve o número no texto assina um bug futuro. */}
-      <StepHeading
-        title="Escolha o seu plano."
-        desc="Todas as faixas trazem o PreCheck completo — a diferença é quantas pré-consultas entram por mês."
-      />
+      <StepHeading title={heading.title} desc={heading.desc} />
 
       <div className="cad-plan-list">
         {choices.map((c) => {
@@ -57,6 +67,8 @@ export function PlanStep({ choices, selectedId, onSelect, onNext }: PlanStepProp
                     <span className="cad-plan-unit">{c.unit}</span>
                   </span>
                 </span>
+                {c.usageNote && <span className="cad-plan-usage">{c.usageNote}</span>}
+                {c.discountNote && <span className="cad-plan-discount">{c.discountNote}</span>}
                 <span className="cad-plan-tagline">{c.tagline}</span>
                 <ul className="cad-plan-feats">
                   {c.features.map((f) => (

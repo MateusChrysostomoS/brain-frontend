@@ -98,6 +98,10 @@ export type PlanChoice = ResolvedPlan & {
   amount: string;
   unit: string;
   features: string[];
+  // A charge on top of `amount` and the saving of a longer interval, when the
+  // plan has them (see PricingPlan): the buyer has to see both next to the price.
+  usageNote?: string;
+  discountNote?: string;
 };
 
 // As alternativas que o passo de escolha deve mostrar para `plan`.
@@ -131,6 +135,8 @@ export function planChoices(incoming: ResolvedPlan): PlanChoice[] {
         amount: preco.amount,
         unit: preco.unit,
         features: preco.features,
+        usageNote: preco.usageNote,
+        discountNote: preco.discountNote,
       },
     ];
   });

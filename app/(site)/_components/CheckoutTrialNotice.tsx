@@ -5,7 +5,7 @@
 // clinic's card is only ever charged once Meta approves WhatsApp Coexistence on
 // their number, and the subscription is cancelled automatically (no charge) if
 // that approval never lands within the window — the copy also says explicitly
-// that the monthly cycle starts on the approval date, and that the tenant can
+// that the billing cycle starts on the approval date, and that the tenant can
 // restart the window later (see /app/reativar) if it expires. This ONLY applies
 // to purchases that actually enable the secretarIA product — PreCheck has no
 // WhatsApp Coexistence step, so a PreCheck-only purchase must render nothing here
@@ -90,8 +90,8 @@ export function CheckoutTrialNotice({ catalogIds }: CheckoutTrialNoticeProps) {
   return (
     <p className="muted" style={noticeStyle} role="status">
       {trialDays === null
-        ? "Sem cobrança agora. Este é o período de teste de conexão do seu número com o WhatsApp Coexistence: seu cartão só é cobrado quando a Meta aprovar essa conexão, e o ciclo mensal começa na data da aprovação. Sem aprovação a tempo, cancelamos a assinatura automaticamente e você não paga nada — e você pode reiniciar o teste depois, se quiser."
-        : `Sem cobrança agora — no máximo ${trialDays} dias até a primeira cobrança. Este é o período de teste de conexão do seu número com o WhatsApp Coexistence: seu cartão só é cobrado quando a Meta aprovar essa conexão (pode ser antes dos ${trialDays} dias), e o ciclo mensal começa na data da aprovação. Sem aprovação em até ${trialDays} dias, cancelamos a assinatura automaticamente e você não paga nada — e você pode reiniciar o teste depois, se quiser.`}
+        ? "Sem cobrança agora. Este é o período de teste de conexão do seu número com o WhatsApp Coexistence: seu cartão só é cobrado quando a Meta aprovar essa conexão, e o ciclo de cobrança começa na data da aprovação. Sem aprovação a tempo, cancelamos a assinatura automaticamente e você não paga nada — e você pode reiniciar o teste depois, se quiser."
+        : `Sem cobrança agora — no máximo ${trialDays} dias até a primeira cobrança. Este é o período de teste de conexão do seu número com o WhatsApp Coexistence: seu cartão só é cobrado quando a Meta aprovar essa conexão (pode ser antes dos ${trialDays} dias), e o ciclo de cobrança começa na data da aprovação. Sem aprovação em até ${trialDays} dias, cancelamos a assinatura automaticamente e você não paga nada — e você pode reiniciar o teste depois, se quiser.`}
     </p>
   );
 }

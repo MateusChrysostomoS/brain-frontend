@@ -11,6 +11,7 @@
 //   POST /billing/checkout -> Stripe Checkout URL             (createCheckoutSession)
 //   POST /billing/add-product -> add the other product (addProductToSubscription)
 //   POST /billing/portal   -> Stripe Billing Portal URL       (createPortalSession)
+//   POST /billing/privacy-acceptance -> record the accepted privacy text (acceptPrivacyPolicy)
 //   POST /doctor/secretaria/hub-token -> secretarIA hub token (getSecretariaHubToken)
 //   POST /demo-requests  -> lead-capture confirmation         (submitDemoRequest)
 //   POST /public/launch-waitlist -> pre-launch waitlist capture (submitLaunchWaitlist)
@@ -1189,6 +1190,17 @@ export async function createPortalSession(session: Session): Promise<string> {
     session.token,
   );
   return data.url;
+}
+
+// POST /billing/privacy-acceptance (tenant JWT) { version } -> 204. Records which
+// privacy text the clinic accepted after subscribing (TASK-115); `version` is the
+// text's date. The caller must not make entering the portal depend on this call.
+export async function acceptPrivacyPolicy(session: Session, version: string): Promise<void> {
+  await manageFetch<void>(
+    "/billing/privacy-acceptance",
+    { method: "POST", body: JSON.stringify({ version }) },
+    session.token,
+  );
 }
 
 

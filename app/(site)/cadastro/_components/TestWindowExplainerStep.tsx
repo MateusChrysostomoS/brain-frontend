@@ -1,9 +1,9 @@
 "use client";
 
-// TestWindowExplainerStep — a dedicated screen, shown right after AddonsStep and
-// before SummaryStep, for secretarIA purchases only (same gate as AddonsStep — see
-// CadastroWizard's nextAfterEligibility). This is the FULL, first explanation of how
-// billing actually works: a WhatsApp Coexistence connection-test window, not a "free
+// TestWindowExplainerStep — a dedicated screen shown before SummaryStep, for
+// secretarIA-bearing purchases only (after AddonsStep for monthly/yearly, straight
+// from the questionnaire for the combo; see ../lib/steps.ts). This is the FULL,
+// first explanation of how billing actually works: a WhatsApp Coexistence connection-test window, not a "free
 // trial." CheckoutTrialNotice (rendered again, smaller, on SummaryStep right above the
 // submit button) is the last-chance reminder right before checkout — the two
 // intentionally overlap instead of one replacing the other, since the visitor may not

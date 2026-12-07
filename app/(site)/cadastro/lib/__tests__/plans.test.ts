@@ -118,6 +118,30 @@ describe("planChoices", () => {
     ]);
   });
 
+  it("offers the combo no choice, even with the gate open", () => {
+    gate.closed = false;
+    expect(planChoices(resolve("plan=complete_clinic_combo"))).toEqual([]);
+  });
+
+  it("shows each secretarIA choice with the price, unit and notes from PRICING", () => {
+    gate.closed = false;
+    const [monthly, yearly] = planChoices(resolve("plan=secretaria_basico"));
+    for (const [choice, priced] of [
+      [monthly, PRICING.secretaria],
+      [yearly, PRICING.secretariaAnual],
+    ] as const) {
+      expect(choice.amount).toBe(priced.amount);
+      expect(choice.unit).toBe(priced.unit);
+      expect(choice.usageNote).toBe(priced.usageNote);
+      expect(choice.discountNote).toBe(priced.discountNote);
+    }
+    // The fee on top of the price must be there for both intervals.
+    expect(monthly.usageNote).toBe("+ R$ 5 por consulta marcada pela secretarIA");
+    expect(yearly.usageNote).toBe(monthly.usageNote);
+    expect(yearly.discountNote).toBe("mais de R$ 300 de desconto");
+    expect(monthly.discountNote).toBeUndefined();
+  });
+
   it("herda os add-ons do ?catalog= em toda alternativa", () => {
     // Trocar de FAIXA não pode descartar em silêncio um add-on que o link trazia:
     // seria uma cobrança a menos que ninguém veria.

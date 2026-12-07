@@ -107,7 +107,7 @@ export function ContactStep({
       </span>
       <StepHeading
         title="Vamos criar sua conta."
-        desc="Alguns dados de contato e uma senha para o acesso da sua clínica na Brain."
+        desc="Alguns dados de contato e uma senha para a sua conta na Brain."
       />
 
       <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
@@ -125,7 +125,7 @@ export function ContactStep({
         </label>
 
         <label className="field-l">
-          <span>Nome da clínica</span>
+          <span>Nome da clínica ou consultório</span>
           <input
             className="input"
             type="text"
@@ -176,7 +176,7 @@ export function ContactStep({
         )}
 
         <label className="field-l">
-          <span>WhatsApp da clínica</span>
+          <span>WhatsApp para contato</span>
           <input
             className="input"
             type="tel"

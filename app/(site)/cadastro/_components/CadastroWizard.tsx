@@ -1,18 +1,18 @@
 "use client";
 
-// CadastroWizard — owns all step state and the branching transition table for
-// the /cadastro flow (Feature 0). O wizard abre no PlanStep quando a família do
-// plano tem mais de uma faixa comprável (PreCheck Basic/Advanced) e no
-// ContactStep quando não tem (secretarIA). A escolha do plano precisa vir ANTES
-// do primeiro card: o plano viaja no POST que cria a conta e o backend recusa
+// CadastroWizard — owns all step state for the /cadastro flow (Feature 0); the
+// branching transition table lives in ../lib/steps.ts. O wizard abre no PlanStep
+// quando a família do plano tem mais de uma opção comprável (faixas do PreCheck,
+// secretarIA mensal/anual) e no ContactStep quando não tem. A escolha do plano
+// precisa vir ANTES do primeiro card: o plano viaja no POST que cria a conta e o backend recusa
 // trocá-lo depois (`plan_change_not_allowed`). The FIRST card (ContactStep) REGISTERS the
 // account: on submit the wizard calls registerSignup (creating the tenant + owner user
 // + inert entitlement + linked intent) and saveSession(), so the lead is captured in the
 // DB and the visitor is logged in before they answer another question — even if they
 // abandon the wizard or never pay. Steps are pushed onto a history stack on every forward
 // move so "Voltar" always returns to the exact previous step, including the two
-// conditional guided screens. Two more conditional steps sit right before `summary`
-// for secretarIA purchases only — see nextAfterEligibility: `addons` (Task 1a), then
+// conditional guided screens. Up to two more steps sit right before `summary` for
+// secretarIA-bearing purchases: `addons` (Task 1a, not for the combo) and
 // `test_window` (the WhatsApp Coexistence connection-test-window explainer).
 
 import { useMemo, useState } from "react";
@@ -29,7 +29,8 @@ import { TestWindowExplainerStep } from "./TestWindowExplainerStep";
 import { SummaryStep } from "./SummaryStep";
 import { registerSignup, requestSignupEmailCode, saveSession, ManageApiError } from "@/lib/manage-api";
 import { EMPTY_ANSWERS, SIGNUP_ADDON_IDS, type StepId, type WizardAnswers } from "../lib/types";
-import { isPrecheckPlan, planChoices, type ResolvedPlan } from "../lib/plans";
+import { planChoices, type ResolvedPlan } from "../lib/plans";
+import { nextStepId } from "../lib/steps";
 import { createClinicRoute } from "@/lib/new-clinic";
 
 // Ordinal position per step, used only for the progress bar (0..8). Branches
@@ -61,47 +62,6 @@ const PROGRESS_LABEL: Record<StepId, string> = {
   test_window: "Período de teste",
   summary: "Revisão",
 };
-
-// The branching transition table (spec §A): Q1 "none" detours through the
-// dedicated-number guide; Q4 "no" detours through the page-creation guide. Both
-// eligibility branches converge on `addons` (Task 1a) before `summary` — but only
-// for a secretarIA purchase; see nextAfterEligibility. `addons` always continues to
-// `test_window` next (the connection-test-window explainer) — reachable only via a
-// secretarIA purchase in the first place, so it never needs its own eligibility check.
-// A PreCheck purchase (isPrecheckPlan) skips the WhatsApp/Meta questionnaire
-// entirely — that flow exists only to gate secretarIA's WhatsApp Coexistence
-// requirement — so `contact` goes straight to `summary` for it.
-function nextStepId(current: StepId, answers: WizardAnswers, plan: ResolvedPlan): StepId {
-  switch (current) {
-    case "plan":
-      return "contact";
-    case "contact":
-      return isPrecheckPlan(plan) ? "summary" : "usage";
-    case "usage":
-      return answers.whatsappUsage === "none" ? "dedicated_number" : "prior_api";
-    case "dedicated_number":
-      return "prior_api";
-    case "prior_api":
-      return "fb_page";
-    case "fb_page":
-      return answers.fbPage === "no" ? "page_creation" : nextAfterEligibility(plan);
-    case "page_creation":
-      return nextAfterEligibility(plan);
-    case "addons":
-      return "test_window";
-    case "test_window":
-    case "summary":
-      return "summary";
-  }
-}
-
-// Shared by both eligibility-question exits (fb_page's "yes*" answers and the
-// page_creation guide's "Entendi, continuar"): a secretarIA purchase gets the
-// add-ons step first; PreCheck has no add-ons to offer today and goes straight to
-// the summary/checkout step.
-function nextAfterEligibility(plan: ResolvedPlan): StepId {
-  return plan.planId === "secretaria_basico" ? "addons" : "summary";
-}
 
 type CadastroWizardProps = {
   plan: ResolvedPlan;

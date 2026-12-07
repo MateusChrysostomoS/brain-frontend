@@ -32,8 +32,8 @@ export const EMPTY_CONTACT: ContactFields = {
   website: "",
 };
 
-// The add-ons the /cadastro wizard can offer today (Task 1a) — only for a secretarIA
-// purchase, see the plan.planId gate in CadastroWizard's nextAfterEligibility. Shared
+// The add-ons the /cadastro wizard can offer today (Task 1a) — only for secretarIA
+// monthly/yearly, see the plan.planId gate in lib/steps.ts. Shared
 // between CadastroWizard (initial preselection from plan.catalogIds) and AddonsStep
 // (rendering + the PATCH payload) so the two can never drift apart.
 // `pix_deposit` left this list on 2026-10-28: the sinal via Pix is a standard
@@ -47,8 +47,8 @@ export const SIGNUP_ADDON_IDS: readonly SignupAddonId[] = ["analytics_bi_advance
 // PreCheck tiers, or secretarIA monthly/yearly once the launch gate is open.
 // With nothing to choose, the wizard starts at `contact`.
 // `dedicated_number` and `page_creation` are conditional guided screens, and
-// `addons`/`test_window` are shown only for a secretarIA purchase — see
-// CadastroWizard's transition table.
+// `addons`/`test_window` are shown only for secretarIA-bearing purchases — see the
+// transition table in lib/steps.ts.
 export type StepId =
   | "plan"
   | "contact"

@@ -54,6 +54,34 @@ describe("/login on the plans path (TASK-115)", () => {
   });
 });
 
+describe("generic Brain signup and privacy after subscribing (TASK-115)", () => {
+  const CONTACT = "app/(site)/cadastro/_components/ContactStep.tsx";
+  const SUCESSO = "app/(site)/checkout/sucesso/page.tsx";
+
+  it("asks for a clinic or practice, with no privacy text on signup", () => {
+    expect(code(CONTACT)).toContain("Nome da clínica ou consultório");
+    expect(code(CONTACT)).toContain("WhatsApp para contato");
+    expect(code(CONTACT)).toContain("Alguns dados de contato e uma senha para a sua conta na Brain.");
+    expect(read(CONTACT)).not.toContain("privacidade");
+    expect(read(CONTACT)).not.toContain("WhatsApp da clínica");
+  });
+
+  // The behaviour is driven in checkout-sucesso.test.ts.
+  it("confirms the privacy policy on /checkout/sucesso", () => {
+    const src = code(SUCESSO);
+    expect(src).toContain("acceptPrivacyPolicy(");
+    expect(src).toContain("privacyPolicyHref(");
+    expect(src).toContain("Aceitar e entrar");
+  });
+
+  it("says the billing cycle, not the monthly one, starts at approval", () => {
+    // The yearly offer shows this notice too.
+    const src = code("app/(site)/_components/CheckoutTrialNotice.tsx");
+    expect(src.split("o ciclo de cobrança começa na data da aprovação")).toHaveLength(3);
+    expect(src).not.toContain("ciclo mensal");
+  });
+});
+
 describe("/app/planos logged-in plans page (TASK-115)", () => {
   const PLANOS = "app/(site)/app/planos/page.tsx";
 
