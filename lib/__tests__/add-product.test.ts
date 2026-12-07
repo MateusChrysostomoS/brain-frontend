@@ -77,6 +77,11 @@ describe("decideCta", () => {
     expect(decideCta(yearly, "precheck_basic")).toEqual(switchPlan);
     expect(decideCta(yearly, "precheck_start")).toEqual(switchPlan);
     expect(decideCta(yearly, "precheck_advanced")).toEqual(switchPlan);
+    // Every LIVE status gets the yearly block, not the trialing / past-due copy (a
+    // trialing yearly clinic was told to wait for the trial, which then never works).
+    for (const status of ["trialing", "past_due", "unpaid"]) {
+      expect(decideCta({ ...yearly, status }, "precheck_basic")).toEqual(switchPlan);
+    }
   });
 
   it("leaves a non-live yearly clinic and monthly clinics as they were", () => {
@@ -84,8 +89,8 @@ describe("decideCta", () => {
     expect(decideCta({ ...yearly, status: "inactive" }, "precheck_basic")).toEqual({ kind: "checkout" });
     expect(decideCta(onlySecretaria, "precheck_basic")).toEqual({ kind: "add-product", product: "precheck" });
     expect(decideCta(onlyPrecheck, "secretaria_basico")).toEqual({ kind: "add-product", product: "secretaria" });
-    // The existing trialing / past-due copy still wins where it applied before.
-    expect(decideCta({ ...yearly, status: "trialing" }, "precheck_basic")).toEqual({
+    // The trialing copy still applies to a monthly clinic.
+    expect(decideCta({ ...onlySecretaria, status: "trialing" }, "precheck_basic")).toEqual({
       kind: "blocked",
       message: "Disponível quando o período de teste terminar.",
     });

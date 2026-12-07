@@ -61,12 +61,16 @@ export function decideCta(ent: OwnedEntitlement | null, plan: string): CtaDecisi
   const exactlyOne = ent.precheck !== ent.secretaria;
   const ownsTheOther = family === "precheck" ? ent.secretaria : ent.precheck;
   if (!exactlyOne || !ownsTheOther) return { kind: "checkout" };
+  // A live YEARLY subscription cannot take a monthly product through add-product (one
+  // subscription, two billing intervals; brain-api does not check this). Team only —
+  // checked before the status copy, so no LIVE status (trialing, past_due, unpaid)
+  // promises a wait or a payment fix that would not unlock it.
+  if (LIVE_SUBSCRIPTION_STATUSES.has(ent.status) && ent.plan === "secretaria_anual") {
+    return { kind: "blocked", message: SWITCH_PLAN_MESSAGE };
+  }
   if (ent.status === "past_due") return { kind: "blocked", message: PAST_DUE_MESSAGE };
   if (ent.status === "trialing") return { kind: "blocked", message: TRIALING_MESSAGE };
   if (ent.status !== "active") return { kind: "checkout" };
-  // A live YEARLY subscription cannot take a monthly product through add-product (one
-  // subscription, two billing intervals; brain-api does not check this). Team only.
-  if (ent.plan === "secretaria_anual") return { kind: "blocked", message: SWITCH_PLAN_MESSAGE };
   return { kind: "add-product", product: family };
 }
 
