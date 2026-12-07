@@ -96,8 +96,8 @@ export function TestWindowExplainerStep({ onNext, onSkip, onBack }: TestWindowEx
             <strong style={{ color: "var(--ink)" }}>A cobrança só começa quando a conexão for aprovada.</strong>
             <div style={{ marginTop: 3 }}>
               {days !== null
-                ? `Se a aprovação sair antes dos ${days} dias, o ciclo mensal começa na data da aprovação — não no dia do cadastro.`
-                : "O ciclo mensal começa na data da aprovação — não no dia do cadastro."}
+                ? `Se a aprovação sair antes dos ${days} dias, o ciclo de cobrança começa na data da aprovação — não no dia do cadastro.`
+                : "O ciclo de cobrança começa na data da aprovação — não no dia do cadastro."}
             </div>
           </div>
         </div>

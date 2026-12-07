@@ -80,6 +80,14 @@ describe("generic Brain signup and privacy after subscribing (TASK-115)", () => 
     expect(src.split("o ciclo de cobrança começa na data da aprovação")).toHaveLength(3);
     expect(src).not.toContain("ciclo mensal");
   });
+
+  it("says the same on the wizard's test-window screen, in both of its variants", () => {
+    // Yearly buyers reach that screen too.
+    const src = code("app/(site)/cadastro/_components/TestWindowExplainerStep.tsx");
+    expect(src).toContain("o ciclo de cobrança começa na data da aprovação");
+    expect(src).toContain("O ciclo de cobrança começa na data da aprovação");
+    expect(src).not.toMatch(/ciclo mensal/i);
+  });
 });
 
 describe("/app/planos logged-in plans page (TASK-115)", () => {

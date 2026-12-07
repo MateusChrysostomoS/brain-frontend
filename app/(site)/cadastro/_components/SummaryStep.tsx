@@ -21,6 +21,7 @@ import { useRouter } from "next/navigation";
 import { StepHeading, StepActions } from "./WizardShell";
 import {
   attachSignupIntake,
+  catalogRequiresWhatsappCoexistence,
   createPublicCheckoutSession,
   redeemCourtesyCoupon,
   ensureSession,
@@ -29,6 +30,7 @@ import {
 } from "@/lib/manage-api";
 import { courtesySuccessRoute } from "@/lib/checkout-cta";
 import { CheckoutTrialNotice } from "../../_components/CheckoutTrialNotice";
+import { SECRETARIA_USAGE_NOTE } from "../../_lib/pricing";
 import { isPrecheckPlan, type ResolvedPlan } from "../lib/plans";
 import type { WizardAnswers } from "../lib/types";
 
@@ -192,6 +194,12 @@ export function SummaryStep({ answers, plan, intentId, onBack }: SummaryStepProp
         <p role="alert" style={{ fontSize: 12.5, color: "var(--danger, #c0392b)", marginTop: 16 }}>
           {error}
         </p>
+      )}
+
+      {/* The charge on top of the plan price, for every selection that carries the
+          secretarIA. The combo has no choice step, so this is where it sees it. */}
+      {catalogRequiresWhatsappCoexistence(plan.catalogIds) && (
+        <p className="cad-plan-usage mt-s">{SECRETARIA_USAGE_NOTE}</p>
       )}
 
       {/* Pre-checkout billing disclosure — this submit opens the Stripe Checkout session
