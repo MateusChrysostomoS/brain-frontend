@@ -29,6 +29,7 @@ import {
   type InboundLeadStage,
   type Session,
 } from "@/lib/manage-api";
+import { ADDON_SUMMARY_LABEL } from "@/lib/signup-addon-labels";
 
 const STAGE_FILTERS: { stage?: InboundLeadStage; label: string }[] = [
   { stage: undefined, label: "Todos" },
@@ -55,6 +56,11 @@ const CONTACT_TONE: Record<InboundContactStatus, BadgeTone> = {
 
 const DELETE_CONFIRM =
   "Excluir este cadastro? Os dados da pessoa serão apagados e isso não pode ser desfeito.";
+
+// A catalog id is a plan or an add-on; only one that is neither gets the generic plan text.
+function catalogLabel(id: string): string {
+  return ADDON_SUMMARY_LABEL[id] ?? billingPlanLabel(id);
+}
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString("pt-BR", {
@@ -239,7 +245,7 @@ function SignupCard({
         <Detail label="Clínica">{lead.clinic_name || "—"}</Detail>
         <Detail label="Telefone">{lead.phone || "—"}</Detail>
         <Detail label="Produtos">
-          {lead.catalog_ids.map((id) => billingPlanLabel(id)).join(", ") || "—"}
+          {lead.catalog_ids.map(catalogLabel).join(", ") || "—"}
         </Detail>
         <Detail label="Criado em">{formatDate(lead.created_at)}</Detail>
         <Detail label="Última atividade">{formatDate(lead.last_activity_at)}</Detail>

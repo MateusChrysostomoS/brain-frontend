@@ -40,6 +40,8 @@ vi.mock("../../app/(site)/_components/usePortalGuard", async (importOriginal) =>
 }));
 
 import { ManageApiError } from "../manage-api";
+import { billingPlanLabel } from "../billing-copy";
+import { ADDON_SUMMARY_LABEL } from "../signup-addon-labels";
 import { InboundLeadsView } from "../../app/(site)/admin/inbound/_components/InboundLeadsView";
 import AdminInboundPage from "../../app/(site)/admin/inbound/page";
 
@@ -117,6 +119,35 @@ describe("InboundLeadsView", () => {
     }
     expect(render().filter((n) => n?.props?.href !== undefined)).toEqual([]);
     for (const spy of logs) expect(spy).not.toHaveBeenCalled();
+  });
+
+  it("offers no action that suggests creating a clinic", async () => {
+    h.patch.mockResolvedValueOnce(lead("a", { contact_status: "converted" }));
+    await mount();
+
+    expect(text()).not.toContain("Converter em tenant");
+    buttons("Marcar como convertido")[0].props.onClick();
+    await settle();
+
+    expect(h.patch.mock.calls[0]).toEqual([session, "a", "converted"]);
+  });
+
+  it("names add-ons with their signup label instead of the generic plan text", async () => {
+    h.list.mockReset();
+    h.list.mockResolvedValue(
+      page([lead("a", { catalog_ids: ["secretaria_basico", "analytics_bi_advanced", "pix_deposit", "future_thing"] })]),
+    );
+    await mount();
+
+    const products = text().match(/Produtos:\s(.*?)Criado em/)?.[1] ?? "";
+    expect(products).toBe(
+      [
+        billingPlanLabel("secretaria_basico"),
+        ADDON_SUMMARY_LABEL.analytics_bi_advanced,
+        ADDON_SUMMARY_LABEL.pix_deposit,
+        billingPlanLabel("future_thing"),
+      ].join(", "),
+    );
   });
 
   it("asks the server again for each filter", async () => {

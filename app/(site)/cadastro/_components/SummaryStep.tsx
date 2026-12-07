@@ -29,6 +29,7 @@ import {
   ManageApiError,
 } from "@/lib/manage-api";
 import { courtesySuccessRoute } from "@/lib/checkout-cta";
+import { ADDON_SUMMARY_LABEL } from "@/lib/signup-addon-labels";
 import { CheckoutTrialNotice } from "../../_components/CheckoutTrialNotice";
 import { SECRETARIA_USAGE_NOTE } from "../../_lib/pricing";
 import { isPrecheckPlan, type ResolvedPlan } from "../lib/plans";
@@ -48,13 +49,6 @@ const FB_PAGE_LABEL: Record<string, string> = {
   yes_admin: "Sim, sou administrador(a)",
   yes_unknown_admin: "Sim, mas não sei se sou administrador(a)",
   no: "Ainda não tenho uma Página",
-};
-// Task 1a — mirrors the card titles in AddonsStep, but WITHOUT the "(BI)" suffix:
-// matches the shorter label already used on /app/billing's "Módulos ativos" list,
-// the next place the tenant sees this same id after checkout.
-const ADDON_SUMMARY_LABEL: Record<string, string> = {
-  analytics_bi_advanced: "Dashboard Avançado",
-  pix_deposit: "Sinal via Pix",
 };
 
 type SummaryStepProps = {

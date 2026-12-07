@@ -91,6 +91,18 @@ describe("labels and contact transitions", () => {
     expect(contactActions("converted")).toEqual([]);
     expect(contactActions("dismissed")).toEqual([]);
   });
+
+  it("words the buttons as status changes, never as creating a clinic", () => {
+    expect(contactActions("new").map((a) => a.label)).toEqual([
+      "Marcar como contatado",
+      "Marcar como convertido",
+      "Descartar",
+    ]);
+    expect(contactActions("contacted").map((a) => a.label)).toEqual([
+      "Marcar como convertido",
+      "Descartar",
+    ]);
+  });
 });
 
 describe("leadListReducer", () => {

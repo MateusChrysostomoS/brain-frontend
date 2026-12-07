@@ -46,15 +46,16 @@ export const CONTACT_LABEL: Record<InboundContactStatus, string> = {
 
 type ContactAction = { status: InboundContactStatus; label: string };
 
-// Same status machine (and button wording) as the demo requests on this page.
+// Same status machine as the demo requests on this page. The wording differs on purpose:
+// here "convertido" only records the contact outcome, it never creates a clinic.
 const CONTACT_ACTIONS: Record<InboundContactStatus, ContactAction[]> = {
   new: [
     { status: "contacted", label: "Marcar como contatado" },
-    { status: "converted", label: "Converter em tenant" },
+    { status: "converted", label: "Marcar como convertido" },
     { status: "dismissed", label: "Descartar" },
   ],
   contacted: [
-    { status: "converted", label: "Converter em tenant" },
+    { status: "converted", label: "Marcar como convertido" },
     { status: "dismissed", label: "Descartar" },
   ],
   converted: [],
