@@ -1,0 +1,44 @@
+import { describe, it, expect } from "vitest";
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+
+// TASK-115 / Plan 4 — the purchase funnel's account gate.
+//
+// An anonymous buyer is asked "do you already have an account?" on /assinar before
+// any signup, and /cadastro opened without `novo=1` (old link, bookmark, external
+// storefront) is sent through that question first.
+//
+// Asserts on the SOURCE (node environment, no jsdom), like the other guards here.
+
+const repoRoot = process.cwd();
+const exists = (rel: string) => existsSync(path.join(repoRoot, rel));
+const read = (rel: string) => readFileSync(path.join(repoRoot, rel), "utf8");
+
+// Drop comments so a comment that mentions a call can't satisfy the checks.
+const code = (rel: string) =>
+  read(rel).replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+
+const ASSINAR = "app/(site)/assinar/page.tsx";
+const CADASTRO = "app/(site)/cadastro/page.tsx";
+
+describe("/assinar account gate (TASK-115)", () => {
+  it("asks the account question and takes its destinations from offer-routing", () => {
+    expect(exists(ASSINAR)).toBe(true);
+    const src = code(ASSINAR);
+    expect(src).toContain("accountGateRoutes(");
+    expect(src).toContain("assinarView(");
+    expect(src).toContain("Você já tem conta na Brain (PreCheck ou secretarIA)?");
+  });
+
+  it("checks the clinic session and the personal account before asking", () => {
+    const src = code(ASSINAR);
+    expect(src).toContain("ensureSession(");
+    expect(src).toContain("ensurePersonalAccount(");
+  });
+
+  it("sends a /cadastro link without novo=1 through the gate", () => {
+    const src = code(CADASTRO);
+    expect(src).toContain("cadastroGateRedirect(");
+    expect(src).toContain("router.replace(");
+  });
+});
