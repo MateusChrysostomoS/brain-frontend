@@ -32,6 +32,9 @@
 //   POST /auth/password-reset/verify-code -> { reset_token }; 400 wrong/expired code (verifyResetCode)
 //   POST /auth/password-reset/confirm -> { detail }; 400 invalid token, 422 weak password (confirmPasswordReset)
 
+// inbound-leads.ts imports only types from this module, so there is no runtime cycle.
+import { inboundLeadsQuery } from "./inbound-leads";
+
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
@@ -1733,6 +1736,63 @@ export function adminPatchDemoRequest(
   return manageFetch<AdminDemoRequest>(
     `/admin/demo_requests/${id}`,
     { method: "PATCH", body: JSON.stringify({ status }) },
+    session.token,
+  );
+}
+
+// Inbound leads: people who confirmed their e-mail at signup, whether or not they
+// finished paying. Personal data (LGPD): never log a row.
+export type InboundLeadStage = "verified" | "checkout_started" | "subscribed" | "paid" | "lost";
+export type InboundContactStatus = "new" | "contacted" | "converted" | "dismissed";
+
+export type AdminInboundLead = {
+  id: string;
+  email: string;
+  name: string;
+  clinic_name: string;
+  phone: string;
+  catalog_ids: string[];
+  tenant_id: string | null;
+  stage: InboundLeadStage;
+  created_at: string;
+  last_activity_at: string;
+  subscribed_at: string | null;
+  first_paid_at: string | null;
+  consent_at: string | null;
+  consent_version: string | null;
+  contact_status: InboundContactStatus;
+  abandoned: boolean;
+};
+
+export function adminListInboundLeads(
+  session: Session,
+  filters: { stage?: InboundLeadStage; abandoned?: boolean; skip?: number; limit?: number },
+): Promise<Page<AdminInboundLead>> {
+  return manageFetch<Page<AdminInboundLead>>(
+    "/admin/inbound-leads" + inboundLeadsQuery(filters),
+    {},
+    session.token,
+  );
+}
+
+// The body is closed server-side: send ONLY contact_status.
+export function adminPatchInboundLead(
+  session: Session,
+  id: string,
+  contactStatus: InboundContactStatus,
+): Promise<AdminInboundLead> {
+  return manageFetch<AdminInboundLead>(
+    `/admin/inbound-leads/${encodeURIComponent(id)}`,
+    { method: "PATCH", body: JSON.stringify({ contact_status: contactStatus }) },
+    session.token,
+  );
+}
+
+// IRREVERSIBLE: erases the person's data (204, no body).
+export function adminDeleteInboundLead(session: Session, id: string): Promise<void> {
+  return manageFetch<void>(
+    `/admin/inbound-leads/${encodeURIComponent(id)}`,
+    { method: "DELETE" },
     session.token,
   );
 }

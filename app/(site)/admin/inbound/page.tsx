@@ -1,6 +1,8 @@
 "use client";
 
-// /admin/inbound — brain's own lead pipeline (RBAC task 3B): leads from the "Agendar
+// /admin/inbound — brain's own lead pipeline, in two tabs. "Cadastros" (TASK-115:
+// signups, finished or not) lives in _components/InboundLeadsView. "Demonstrações" is
+// everything below (RBAC task 3B): leads from the "Agendar
 // demonstração" form on the marketing site. SAME data source and transitions as the
 // former "Demo Requests" admin screen it replaces (adminListDemoRequests/
 // adminPatchDemoRequest, NEXT_ACTIONS below) — only the name/route and the layout
@@ -17,6 +19,7 @@ import {
   isSessionExpired,
   usePortalGuard,
 } from "../../_components/usePortalGuard";
+import { InboundLeadsView } from "./_components/InboundLeadsView";
 import {
   adminListDemoRequests,
   adminPatchDemoRequest,
@@ -24,6 +27,13 @@ import {
   type DemoRequestStatus,
   type Session,
 } from "@/lib/manage-api";
+
+type Tab = "demos" | "signups";
+
+const TABS: { key: Tab; label: string }[] = [
+  { key: "demos", label: "Demonstrações" },
+  { key: "signups", label: "Cadastros" },
+];
 
 type StatusFilter = "all" | "new" | "contacted" | "converted" | "dismissed";
 
@@ -89,6 +99,7 @@ export default function AdminInboundPage() {
   const [filter, setFilter] = useState<StatusFilter>("all");
   const [error, setError] = useState(false);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [tab, setTab] = useState<Tab>("demos");
 
   useEffect(() => {
     if (!ready || !session) return;
@@ -148,14 +159,53 @@ export default function AdminInboundPage() {
 
   if (!ready || !session) return null;
 
-  return (
+  const head = (
     <>
       <header className="portal-page-head">
         <div>
           <h1>Inbound</h1>
-          <p className="sub">Leads do formulário &quot;Agendar demonstração&quot; do Brain.</p>
+          <p className="sub">
+            {tab === "demos"
+              ? 'Leads do formulário "Agendar demonstração" do Brain.'
+              : "Pessoas que confirmaram o e-mail no cadastro, tendo ou não finalizado o pagamento."}
+          </p>
         </div>
       </header>
+
+      <div
+        className="portal-toolbar"
+        role="tablist"
+        aria-label="Tipo de lead"
+        style={{ paddingBottom: 14, borderBottom: "1px solid var(--line)" }}
+      >
+        {TABS.map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.key}
+            className={`portal-filter-pill${tab === t.key ? " active" : ""}`}
+            onClick={() => setTab(t.key)}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+
+  if (tab === "signups") {
+    return (
+      <>
+        {head}
+        <InboundLeadsView session={session} />
+      </>
+    );
+  }
+
+  return (
+    <>
+      {head}
 
       {items && (
         <div className="stat-grid">

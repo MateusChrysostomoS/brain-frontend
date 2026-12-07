@@ -1836,3 +1836,40 @@ describe("listPersonalMemberships", () => {
     expect(call[1].headers.Authorization).toBe("Bearer acct");
   });
 });
+
+describe("admin inbound leads", () => {
+  const admin = () => makeSession({ token: "admtok", role: "admin", tenantId: "" });
+
+  it("lists with the filters in the query and the admin bearer", async () => {
+    fetchMock.mockResolvedValueOnce(mockResponse(200, { items: [], total: 0, skip: 0, limit: 50 }));
+    await api.adminListInboundLeads(admin(), { stage: "verified", abandoned: true });
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      "/admin/inbound-leads?stage=verified&abandoned=true&skip=0&limit=50",
+    );
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe("Bearer admtok");
+  });
+
+  it("patches only contact_status", async () => {
+    fetchMock.mockResolvedValueOnce(mockResponse(200, { id: "lead-1", contact_status: "contacted" }));
+    await api.adminPatchInboundLead(admin(), "lead-1", "contacted");
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("/admin/inbound-leads/lead-1");
+    expect(init.method).toBe("PATCH");
+    expect(init.body).toBe('{"contact_status":"contacted"}');
+    expect(init.headers.Authorization).toBe("Bearer admtok");
+  });
+
+  it("deletes with an escaped id and resolves undefined on 204", async () => {
+    fetchMock.mockResolvedValueOnce(mockResponse(204, null));
+    await expect(api.adminDeleteInboundLead(admin(), "lead/1")).resolves.toBeUndefined();
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("/admin/inbound-leads/lead%2F1");
+    expect(init.method).toBe("DELETE");
+    expect(init.headers.Authorization).toBe("Bearer admtok");
+  });
+
+  it("rejects with ManageApiError on 403", async () => {
+    fetchMock.mockResolvedValueOnce(mockResponse(403, { detail: "forbidden" }));
+    await expectManageError(api.adminListInboundLeads(admin(), {}), 403, "forbidden");
+  });
+});
