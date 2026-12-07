@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Entitlements, PersonalMembership, Session } from "../manage-api";
 import type { OfferPlanId } from "../offer-routing";
-import { offerAction, plansBoot, readPlansBoot, type PlansBootDeps } from "../plans-page";
+import { offerAction, plansBoot, probeSignedIn, readPlansBoot, type PlansBootDeps } from "../plans-page";
 import { PLANS_PAGE_OFFERS } from "../../app/(site)/app/planos/offers";
 
 // TASK-115 / Plan 4 Task 5 — the logged-in plans page /app/planos. A purchase starts
@@ -191,5 +191,54 @@ describe("readPlansBoot", () => {
   it("a clinic session already open in this tab is used without probing", async () => {
     const d = deps({ getSession: () => clinicSession, ensurePersonalAccount: async () => { throw new Error("must not run"); } });
     expect(await readPlansBoot(d, "/app/planos")).toEqual({ kind: "ready" });
+  });
+});
+
+// /assinar probes "signed in?" and then navigates client-side to /app/planos, whose
+// readPlansBoot reads the SAME in-memory session. The fake below keeps that memory
+// like lib/manage-api does: resuming the refresh cookie puts its clinic in memory.
+describe("probeSignedIn then readPlansBoot (the /assinar -> /app/planos path)", () => {
+  const cookieClinic: Session = { token: "old", tenantId: "t-old", email: "a@b.c", role: "manager" };
+  const membership = (id: string): PersonalMembership => ({ userId: id, tenantId: `t-${id}`, clinicName: id, status: "active" });
+  function memoryDeps(account: { email: string; name: string } | null | "error"): PlansBootDeps & { memory: Session | null } {
+    const d: PlansBootDeps & { memory: Session | null } = {
+      memory: null,
+      getSession: () => d.memory,
+      ensurePersonalAccount: async () => {
+        if (account === "error") throw new Error("network");
+        return account;
+      },
+      listPersonalMemberships: async () => [membership("a"), membership("b")],
+      ensureSession: async () => {
+        d.memory = d.memory ?? cookieClinic;
+        return d.memory;
+      },
+    };
+    return d;
+  }
+
+  it("a two-clinic account with an older clinic cookie is signed in AND still asked which clinic", async () => {
+    const d = memoryDeps({ email: "a@b.c", name: "A" });
+    expect(await probeSignedIn(d)).toBe(true);
+    expect(d.memory).toBeNull();
+    expect((await readPlansBoot(d, "/app/planos")).kind).toBe("choose-clinic");
+  });
+
+  it("no personal account: the cookie clinic counts as signed in (legacy single-clinic login)", async () => {
+    const d = memoryDeps(null);
+    expect(await probeSignedIn(d)).toBe(true);
+    expect(await readPlansBoot(d, "/app/planos")).toEqual({ kind: "ready" });
+  });
+
+  it("a failed account probe answers signed out without resuming the cookie clinic", async () => {
+    const d = memoryDeps("error");
+    expect(await probeSignedIn(d)).toBe(false);
+    expect(d.memory).toBeNull();
+  });
+
+  it("nobody signed in at all answers false", async () => {
+    const d = memoryDeps(null);
+    d.ensureSession = async () => null;
+    expect(await probeSignedIn(d)).toBe(false);
   });
 });

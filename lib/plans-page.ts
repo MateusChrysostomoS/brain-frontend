@@ -104,3 +104,27 @@ export async function readPlansBoot(deps: PlansBootDeps, destination: string): P
   }
   return plansBoot({ session, hasPersonalAccount: account !== null, memberships, destination });
 }
+
+export type SignedInProbeDeps = Pick<PlansBootDeps, "getSession" | "ensurePersonalAccount" | "ensureSession">;
+
+// /assinar's question "is this visitor signed in?" (ruling R4: a live personal account
+// counts, so a person with several clinics and none picked is signed in too). Asked in
+// readPlansBoot's order, because /assinar then navigates client-side to /app/planos and
+// readPlansBoot sees the SAME in-memory session:
+// 1. a clinic session already open in this tab;
+// 2. the personal account — when it exists, the refresh cookie is NOT resumed, so an
+//    older cookie clinic never lands in memory and /app/planos still asks which clinic;
+// 3. only with no account, the clinic session from the refresh cookie (legacy login).
+// A failed account probe answers "signed out" without touching the cookie (the
+// question card is shown; the page never stays on the spinner).
+export async function probeSignedIn(deps: SignedInProbeDeps): Promise<boolean> {
+  if (deps.getSession()) return true;
+  let account: PersonalAccount | null;
+  try {
+    account = await deps.ensurePersonalAccount();
+  } catch {
+    return false;
+  }
+  if (account) return true;
+  return (await deps.ensureSession().catch(() => null)) !== null;
+}

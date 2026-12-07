@@ -13,6 +13,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ensurePersonalAccount, ensureSession, getSession } from "@/lib/manage-api";
 import { accountGateRoutes, parseOffer, plansPagePath, type Offer } from "@/lib/offer-routing";
+import { probeSignedIn } from "@/lib/plans-page";
 import { BrandHeader } from "../_components/BrandHeader";
 import { FunnelLoadingCard, LaunchWaitlistCard, PlanNotFoundCard } from "../_components/FunnelCards";
 import { isPurchaseGated } from "../_lib/launch";
@@ -28,14 +29,10 @@ export default function AssinarPage() {
   );
 }
 
-// Signed in = a clinic session or, failing that, the personal account: someone with
-// several clinics and none picked yet is logged in too. A probe that fails counts
-// as signed out, so the page never stays on the spinner.
-async function probeSignedIn(): Promise<boolean> {
-  const clinic = getSession() ?? (await ensureSession().catch(() => null));
-  if (clinic) return true;
-  return (await ensurePersonalAccount().catch(() => null)) !== null;
-}
+// Signed in? Decided by probeSignedIn (lib/plans-page.ts) in the order /app/planos
+// uses, so this probe never leaves a cookie-restored clinic in memory for a personal
+// account that must still be asked which clinic is buying.
+const SIGNED_IN_PROBE_DEPS = { getSession, ensurePersonalAccount, ensureSession };
 
 function AssinarInner() {
   const router = useRouter();
@@ -47,7 +44,7 @@ function AssinarInner() {
 
   useEffect(() => {
     let cancelled = false;
-    void probeSignedIn().then((answer) => {
+    void probeSignedIn(SIGNED_IN_PROBE_DEPS).then((answer) => {
       if (!cancelled) setSignedIn(answer);
     });
     return () => {

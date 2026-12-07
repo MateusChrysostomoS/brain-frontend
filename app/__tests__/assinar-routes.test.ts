@@ -30,10 +30,12 @@ describe("/assinar account gate (TASK-115)", () => {
     expect(src).toContain("Você já tem conta na Brain (PreCheck ou secretarIA)?");
   });
 
+  // The order (personal account before the cookie clinic) is driven in
+  // lib/__tests__/plans-page.test.ts ("probeSignedIn then readPlansBoot").
   it("checks the clinic session and the personal account before asking", () => {
-    const src = code(ASSINAR);
-    expect(src).toContain("ensureSession(");
-    expect(src).toContain("ensurePersonalAccount(");
+    expect(code(ASSINAR)).toContain("probeSignedIn(");
+    const lib = code("lib/plans-page.ts");
+    expect(lib).toMatch(/probeSignedIn[\s\S]*ensurePersonalAccount\(\)[\s\S]*ensureSession\(\)/);
   });
 
   it("sends a /cadastro link without novo=1 through the gate", () => {
@@ -117,9 +119,13 @@ describe("/app/planos logged-in plans page (TASK-115)", () => {
     expect(code(PLANOS)).toContain("isPurchaseGated(");
   });
 
+  // readPlansBoot (lib/plans-page.ts) is where the account probe is awaited; its
+  // behaviour test is in lib/__tests__/plans-page.test.ts. This guards the source.
   it("boots through readPlansBoot and never swallows the account probe error", () => {
-    const src = code(PLANOS);
-    expect(src).toContain("readPlansBoot(");
-    expect(src).not.toMatch(/ensurePersonalAccount\(\)\s*\.catch/);
+    expect(code(PLANOS)).toContain("readPlansBoot(");
+    const boot = code("lib/plans-page.ts").match(/export async function readPlansBoot[\s\S]*?\n}\n/);
+    expect(boot).not.toBeNull();
+    expect(boot![0]).toContain("deps.ensurePersonalAccount()");
+    expect(boot![0]).not.toMatch(/ensurePersonalAccount\(\)\s*\.catch/);
   });
 });
