@@ -54,14 +54,15 @@ export function parseOffer(params: URLSearchParams): Offer | null {
   if (!isOfferPlanId(aliased)) return null;
   const plan = aliased;
 
-  const catalog: string[] = [];
+  // The plan is always catalogIds[0] (convention used by plans.ts and /criar-clinica),
+  // so the cap below can never drop it.
+  const rest: string[] = [];
   for (const piece of (params.get("catalog") ?? "").split(",")) {
     const id = piece.trim();
-    if (CATALOG_SET.has(id) && !catalog.includes(id)) catalog.push(id);
+    if (id !== plan && CATALOG_SET.has(id) && !rest.includes(id)) rest.push(id);
   }
-  if (!catalog.includes(plan)) catalog.unshift(plan);
 
-  const offer: Offer = { plan, catalogIds: catalog.slice(0, MAX_CATALOG_IDS) };
+  const offer: Offer = { plan, catalogIds: [plan, ...rest].slice(0, MAX_CATALOG_IDS) };
   const slug = params.get("precheck_template_slug");
   if (slug && TEMPLATE_SLUG_RE.test(slug)) offer.templateSlug = slug;
   if (params.get("origem") === "console") offer.origem = "console";

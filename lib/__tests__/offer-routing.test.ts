@@ -46,6 +46,18 @@ describe("parseOffer", () => {
     ).toEqual(["complete_clinic_combo", "precheck_start", "precheck_basic", "precheck_advanced"]);
   });
 
+  it("never lets the cap drop the plan: plan in fifth position stays, at index 0", () => {
+    expect(
+      parseOffer(q("plan=complete_clinic_combo&catalog=precheck_start,precheck_basic,precheck_advanced,secretaria_basico,complete_clinic_combo"))
+        ?.catalogIds,
+    ).toEqual(["complete_clinic_combo", "precheck_start", "precheck_basic", "precheck_advanced"]);
+  });
+
+  it("moves a plan that is present but not first to index 0", () => {
+    expect(parseOffer(q("plan=precheck_basic&catalog=analytics_bi_advanced,precheck_basic"))?.catalogIds)
+      .toEqual(["precheck_basic", "analytics_bi_advanced"]);
+  });
+
   it("keeps only a well-formed template slug", () => {
     for (const bad of ["Cardiologia", "a/b", "a b", "a_b", "x".repeat(101), "%2E%2E"]) {
       expect(parseOffer(new URLSearchParams({ plan: "precheck_basic", precheck_template_slug: bad }))?.templateSlug, bad)
