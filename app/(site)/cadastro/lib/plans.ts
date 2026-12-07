@@ -1,6 +1,7 @@
 // plans.ts — resolves the `?plan=` / `?catalog=` query params the /cadastro
-// wizard is opened with (see PlanCheckoutCta, which now navigates here instead
-// of opening its inline modal for anonymous visitors). Display-only labels;
+// wizard is opened with (anonymous buyers reach it from /assinar's "Não" answer,
+// links built by offer-routing.ts accountGateRoutes; /assinar reads the same
+// params through resolvePlan to show the chosen plan). Display-only labels;
 // the commercial source of truth stays brain-api's catalog (services/catalog.py).
 
 import type { CatalogPlanId } from "@/lib/manage-api";

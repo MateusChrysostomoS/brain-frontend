@@ -183,9 +183,10 @@ export function PlanCheckoutCta({
     // /cadastro, where registration then fails with email_already_registered.
     const session = getSession() ?? (await ensureSession());
     if (!session) {
-      // New lead → the /cadastro wizard (it creates the signup intent + checkout
-      // session itself). A visitor from the console (`?origem=console`) already
-      // has an account → /login, then back to #planos.
+      // Anonymous → /assinar first ("já tem conta?"): "Não" leads on to the /cadastro
+      // wizard (it creates the signup intent + checkout session itself), "Sim" to
+      // /login and /app/planos. A visitor from the console (`?origem=console`)
+      // already has an account → /login, then back to the plans page.
       const origem = new URLSearchParams(window.location.search).get("origem");
       router.push(anonymousCheckoutRoute({ origem, plan, catalogIds }));
       return;
