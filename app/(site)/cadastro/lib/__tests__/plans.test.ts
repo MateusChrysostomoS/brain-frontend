@@ -46,6 +46,15 @@ describe("resolvePlan", () => {
     expect(resolvePlan(new URLSearchParams("plan=nao_existe"))).toBeNull();
   });
 
+  it("rejects prototype names as plan ids (allow-list membership, not object lookup)", () => {
+    expect(resolvePlan(new URLSearchParams("plan=constructor"))).toBeNull();
+    expect(resolvePlan(new URLSearchParams("plan=__proto__"))).toBeNull();
+  });
+
+  it("drops catalog ids outside the allow-list", () => {
+    expect(resolve("plan=secretaria_basico&catalog=secretaria_basico,evil").catalogIds).toEqual(["secretaria_basico"]);
+  });
+
   it("resolves secretaria_anual and the combo", () => {
     expect(resolve("plan=secretaria_anual")).toMatchObject({
       planId: "secretaria_anual",

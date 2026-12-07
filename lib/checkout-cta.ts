@@ -10,6 +10,7 @@
 // ensureSession() before this is ever asked.
 
 import { catalogRequiresWhatsappCoexistence } from "./manage-api";
+import { assinarPath, parseOffer } from "./offer-routing";
 
 export const CONSOLE_ORIGIN = "console";
 export const PLANS_NEXT_PATH = "/#planos";
@@ -23,22 +24,20 @@ export function anonymousCheckoutRoute(input: {
     const params = new URLSearchParams({ next: PLANS_NEXT_PATH, origem: CONSOLE_ORIGIN });
     return `/login?${params.toString()}`;
   }
-  const params = new URLSearchParams({ plan: input.plan, catalog: input.catalogIds.join(",") });
-  return `${signupPath(input.catalogIds)}?${params.toString()}`;
+  // Everyone else answers "already have an account?" at /assinar first; the values
+  // are re-checked against the offer allow-list there (offer-routing.ts).
+  return assinarPath(parseOffer(new URLSearchParams({ plan: input.plan, catalog: input.catalogIds.join(",") })));
 }
 
 // TASK-093: the Brain hosts the signup and the Stripe return pages of BOTH products,
 // but a purchase that carries the secretarIA uses the secretarIA-labelled routes
 // (/secretaria/...). They re-export the same pages as /cadastro and /checkout/*, which
 // stay for PreCheck and for every link already issued (e-mails, Stripe return URLs).
+// The signup route choice lives in offer-routing.ts (accountGateRoutes).
 const SECRETARIA_BASE = "/secretaria";
 
 function isSecretariaPurchase(catalogIds: string[]): boolean {
   return catalogRequiresWhatsappCoexistence(catalogIds);
-}
-
-function signupPath(catalogIds: string[]): string {
-  return isSecretariaPurchase(catalogIds) ? `${SECRETARIA_BASE}/cadastro` : "/cadastro";
 }
 
 // Where the signup wizard goes after a courtesy-coupon activation (no Stripe round trip).

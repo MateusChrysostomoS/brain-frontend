@@ -4,6 +4,7 @@
 // the commercial source of truth stays brain-api's catalog (services/catalog.py).
 
 import type { CatalogPlanId } from "@/lib/manage-api";
+import { isOfferPlanId, parseOffer, type OfferPlanId } from "@/lib/offer-routing";
 import { PRICING, type PricingPlan } from "../../_lib/pricing";
 import { isPurchaseGated } from "../../_lib/launch";
 
@@ -14,7 +15,10 @@ import { isPurchaseGated } from "../../_lib/launch";
 // PreCheck is now three purchasable tiers (precheck_start/precheck_basic/
 // precheck_advanced, 2026-09-03) — see resolvePlan below for the
 // `?plan=precheck` backward-compat mapping.
-const PURCHASABLE_PLANS: Record<string, { label: string; tagline: string }> = {
+//
+// Keyed by OfferPlanId so tsc keeps it in lockstep with the offer allow-list
+// (lib/offer-routing.ts). Never index it with a raw URL value: parseOffer first.
+const PURCHASABLE_PLANS: Record<OfferPlanId, { label: string; tagline: string }> = {
   precheck_start: {
     label: "PreCheck Start",
     tagline: "Cota mensal de pré-consultas",
@@ -50,22 +54,14 @@ export type ResolvedPlan = {
 
 // Resolves the plan + catalog_ids to submit from the wizard's query params.
 // Returns null when `plan` is missing or not a known purchasable id — the page
-// shows an inline error instead of guessing.
+// shows an inline error instead of guessing. The allow-listing (legacy
+// `?plan=precheck` alias, unknown catalog ids dropped, plan prepended, max 4)
+// is parseOffer's; this only adds the display labels.
 export function resolvePlan(searchParams: URLSearchParams): ResolvedPlan | null {
-  const rawPlanId = searchParams.get("plan");
-  if (!rawPlanId) return null;
-  // Backward-compat: a stale marketing link/bookmark may still carry the
-  // legacy bare "precheck" id — treat it as the current entry-level tier.
-  const planId = rawPlanId === "precheck" ? "precheck_basic" : rawPlanId;
-  const meta = PURCHASABLE_PLANS[planId];
-  if (!meta) return null;
-
-  const catalogParam = searchParams.get("catalog");
-  const catalogIds = catalogParam
-    ? catalogParam.split(",").map((s) => s.trim()).filter(Boolean)
-    : [planId];
-
-  return { planId, label: meta.label, tagline: meta.tagline, catalogIds };
+  const offer = parseOffer(searchParams);
+  if (!offer) return null;
+  const meta = PURCHASABLE_PLANS[offer.plan];
+  return { planId: offer.plan, label: meta.label, tagline: meta.tagline, catalogIds: offer.catalogIds };
 }
 
 // ── Escolha de plano dentro da família (passo `plan` do wizard) ──────────────
@@ -91,7 +87,7 @@ const PRICING_BY_PLAN_ID: Record<string, PricingPlan> = Object.fromEntries(
 // `plan_change_not_allowed` (brain-api services/signup.py::update_intent_catalog).
 // O plano viaja no POST que CRIA a conta — este é o último instante em que ele
 // ainda pode mudar sem apagar e refazer o cadastro.
-const PLAN_FAMILIES: readonly (readonly string[])[] = [
+const PLAN_FAMILIES: readonly (readonly OfferPlanId[])[] = [
   ["precheck_start", "precheck_basic", "precheck_advanced"],
   ["secretaria_basico", "secretaria_anual"],
 ];
@@ -113,11 +109,11 @@ export type PlanChoice = ResolvedPlan & {
 // oferece add-ons hoje, mas perder um `?catalog=` em silêncio ao trocar de faixa
 // seria uma cobrança a menos que ninguém veria.
 export function planChoices(incoming: ResolvedPlan): PlanChoice[] {
-  const familia = PLAN_FAMILIES.find((f) => f.includes(incoming.planId));
+  const familia = PLAN_FAMILIES.find((f) => (f as readonly string[]).includes(incoming.planId));
   if (!familia) return [];
 
   const addons = incoming.catalogIds.filter(
-    (id) => id !== incoming.planId && !(id in PURCHASABLE_PLANS),
+    (id) => id !== incoming.planId && !isOfferPlanId(id),
   );
 
   const opcoes = familia.flatMap((planId) => {

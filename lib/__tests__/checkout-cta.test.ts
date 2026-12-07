@@ -24,43 +24,35 @@ describe("anonymousCheckoutRoute", () => {
   });
 
   it.each([[null], [""], ["Console"], ["email"]])(
-    "keeps the new-lead /cadastro wizard for origem=%s",
+    "sends any other visitor to the /assinar account gate for origem=%s",
     (origem) => {
       const route = anonymousCheckoutRoute({
         origem,
         plan: "precheck_basic",
         catalogIds: ["precheck_basic", "precheck_start"],
       });
-      expect(route).toBe("/cadastro?plan=precheck_basic&catalog=precheck_basic%2Cprecheck_start");
+      expect(route).toBe("/assinar?plan=precheck_basic&catalog=precheck_basic%2Cprecheck_start");
     },
   );
 });
 
-// TASK-093: anything that carries the secretarIA uses the secretarIA-labelled
-// routes on the Brain; a PreCheck-only purchase keeps the current ones.
-describe("secretarIA purchases use the /secretaria routes", () => {
-  it.each([
-    [["secretaria_basico"], "plan=secretaria_basico&catalog=secretaria_basico"],
-    [["complete_clinic_combo"], "plan=complete_clinic_combo&catalog=complete_clinic_combo"],
-    [
-      ["precheck_basic", "secretaria_basico"],
-      "plan=precheck_basic&catalog=precheck_basic%2Csecretaria_basico",
-    ],
-  ])("sends %j to /secretaria/cadastro", (catalogIds, query) => {
-    const plan = query.split("&")[0].replace("plan=", "");
-    expect(anonymousCheckoutRoute({ origem: null, plan, catalogIds })).toBe(`/secretaria/cadastro?${query}`);
-  });
-
+// The /secretaria vs /cadastro signup table moved to accountGateRoutes(...).newAccount
+// in offer-routing.test.ts: the anonymous CTA now always goes through /assinar first.
+describe("anonymousCheckoutRoute for secretarIA plans", () => {
   it("still sends a visitor from the console to /login, whatever the plan", () => {
     expect(
       anonymousCheckoutRoute({ origem: CONSOLE_ORIGIN, plan: "secretaria_basico", catalogIds: ["secretaria_basico"] }),
     ).toBe("/login?next=%2F%23planos&origem=console");
   });
 
-  it("keeps a PreCheck-only purchase on /cadastro", () => {
+  it("sends a secretarIA purchase to /assinar with allow-listed values only", () => {
     expect(
-      anonymousCheckoutRoute({ origem: null, plan: "precheck_advanced", catalogIds: ["precheck_advanced"] }),
-    ).toBe("/cadastro?plan=precheck_advanced&catalog=precheck_advanced");
+      anonymousCheckoutRoute({ origem: null, plan: "secretaria_basico", catalogIds: ["secretaria_basico", "evil"] }),
+    ).toBe("/assinar?plan=secretaria_basico&catalog=secretaria_basico");
+  });
+
+  it("sends an unknown plan to the bare /assinar", () => {
+    expect(anonymousCheckoutRoute({ origem: null, plan: "constructor", catalogIds: [] })).toBe("/assinar");
   });
 });
 
