@@ -46,11 +46,39 @@ export function courtesySuccessRoute(catalogIds: string[]): string {
   return `${base}?courtesy=1`;
 }
 
+// Who is about to buy from a plan card, as far as the trial promise is concerned.
+// - "new-clinic": the explicit `intencao=nova-clinica` creation (personal account), which
+//   starts a trial like a cold signup;
+// - "clinic": a clinic session (tenant, not admin) buying for its OWN clinic. brain-api's
+//   logged-in checkout of an existing clinic has NO trial: the card is charged at once;
+// - "visitor": everyone else (no session, an admin, a session without a clinic). Their
+//   click leads to the signup funnel, which does start a trial.
+export type CheckoutAudience = "new-clinic" | "clinic" | "visitor";
+
+export function checkoutAudience(input: {
+  newClinic: boolean;
+  session: { tenantId: string; role: string } | null;
+}): CheckoutAudience {
+  if (input.newClinic) return "new-clinic";
+  const s = input.session;
+  if (s && s.tenantId && s.role !== "admin") return "clinic";
+  return "visitor";
+}
+
+// The "Sem cobrança agora" notice is only true where a trial starts. `null` = the session
+// is not known yet: render nothing rather than flash a promise that may be false.
+export function showsTrialNotice(audience: CheckoutAudience | null): boolean {
+  return audience === "visitor" || audience === "new-clinic";
+}
+
 // `detail` is ManageApiError.message — FastAPI's `detail` string (a stable code).
 export function checkoutErrorMessage(status: number, detail: string): string {
   // A live subscription already exists; decideCta normally routes to add-product first.
   if (status === 409 && detail === "has_active_subscription") {
     return "Sua clínica já tem uma assinatura ativa. Recarregue a página para adicionar outro produto a ela.";
+  }
+  if (status === 403 && detail === "billing_role_required") {
+    return "Só o responsável pela clínica pode contratar.";
   }
   if (status === 403 && detail === "test_tenant_billing_disabled") {
     return "Esta é uma clínica de teste: a contratação pelo site está desativada.";

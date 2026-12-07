@@ -53,3 +53,29 @@ describe("/login on the plans path (TASK-115)", () => {
     expect(src).toContain("Não consigo entrar");
   });
 });
+
+describe("/app/planos logged-in plans page (TASK-115)", () => {
+  const PLANOS = "app/(site)/app/planos/page.tsx";
+
+  it("decides the clinic with plansBoot and each card with offerAction", () => {
+    expect(exists(PLANOS)).toBe(true);
+    const src = code(PLANOS);
+    expect(src).toContain("plansBoot(");
+    expect(src).toContain("offerAction(");
+    expect(src).toContain("PlanCheckoutCta");
+  });
+
+  it("reads the offer only through the allow-list and asks which clinic", () => {
+    const src = code(PLANOS);
+    expect(src).toContain("parseOffer(");
+    expect(src).toContain("plansPagePath(");
+    expect(src).toContain("selectPersonalClinic(");
+    expect(src).toContain("Para qual clínica é a contratação?");
+    // No clinic id is ever read from the URL on this page.
+    expect(src).not.toContain("vinculo");
+  });
+
+  it("asks the launch gate before offering a purchase", () => {
+    expect(code(PLANOS)).toContain("isPurchaseGated(");
+  });
+});

@@ -14,10 +14,9 @@
 //   /billing/checkout via createCheckoutSession, then a full-page redirect to
 //   the returned Stripe Checkout URL. Admins (no tenant to bill) get an inline
 //   notice instead of navigating.
-// - No session (anonymous visitor) → navigate to the /cadastro wizard
-//   (Feature 0), pre-tagged with `plan`/`catalogIds` via query params. The
-//   wizard owns the rest of the cold-signup flow (contact fields + the
-//   onboarding intake questionnaire) before it POSTs /public/signup-intents.
+// - No session (anonymous visitor) → navigate to the /assinar account question
+//   (TASK-115), pre-tagged with the allow-listed `plan`/`catalog` query. "Não"
+//   there leads on to the signup wizard, "Sim" to /login and /app/planos.
 //   EXCEPT a visitor who came from the Brain-Message console (`?origem=console`):
 //   they already have an account, so they go to /login?next=/#planos instead
 //   (lib/checkout-cta.ts). Read from window.location in the click handler — no
@@ -26,9 +25,14 @@
 //   (a second subscription would replace the first); the copy says so.
 //
 // Also renders CheckoutTrialNotice right under the button — the pre-checkout
-// billing/trial disclosure, since this card is where both flows above start.
-// Scoped to secretarIA-bearing purchases only (see
-// catalogRequiresWhatsappCoexistence); a PreCheck-only card shows nothing.
+// billing/trial disclosure. Scoped to secretarIA-bearing purchases only (see
+// catalogRequiresWhatsappCoexistence); a PreCheck-only card shows nothing. And
+// only shown where a trial actually starts (checkoutAudience / showsTrialNotice
+// in lib/checkout-cta.ts): an anonymous visitor's signup and the nova-clinica
+// creation. A clinic session buying for its OWN clinic gets no trial from
+// brain-api (the card is charged at once), so it never sees the notice; and
+// nothing is shown until the mount read knows who is buying, so the promise
+// never flashes.
 //
 // PRE-LAUNCH GATE: because every purchasable card on the site routes its CTA
 // through this one component, it is also the single place the launch gate needs
@@ -56,7 +60,13 @@ import { consoleReturnRoute, returnToFromOrigem } from "@/lib/console-return";
 import { decideCta, type CtaDecision, type ProductFamily } from "@/lib/add-product";
 import { createEntitlementReader } from "@/lib/add-product-entitlement";
 import { AddProductDialog } from "./AddProductDialog";
-import { anonymousCheckoutRoute, checkoutErrorMessage } from "@/lib/checkout-cta";
+import {
+  anonymousCheckoutRoute,
+  checkoutAudience,
+  checkoutErrorMessage,
+  showsTrialNotice,
+  type CheckoutAudience,
+} from "@/lib/checkout-cta";
 import { isPurchaseGated } from "../_lib/launch";
 import { CheckoutTrialNotice } from "./CheckoutTrialNotice";
 import { LaunchWaitlistModal } from "./LaunchWaitlistModal";
@@ -107,7 +117,14 @@ export function PlanCheckoutCta({
   const router = useRouter();
   const triggerRef = useRef<HTMLButtonElement>(null);
 
-  const [cardDecision, setCardDecision] = useState<CtaDecision>({ kind: "checkout" });
+  // What the mount read learned: the card's add-product decision and who is buying
+  // (audience null = not known yet, so the trial notice stays hidden).
+  const [mountRead, setMountRead] = useState<{ decision: CtaDecision; audience: CheckoutAudience | null }>({
+    decision: { kind: "checkout" },
+    audience: null,
+  });
+  const cardDecision = mountRead.decision;
+  const setCardDecision = (decision: CtaDecision) => setMountRead((read) => ({ ...read, decision }));
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [adminNotice, setAdminNotice] = useState(false);
@@ -128,9 +145,12 @@ export function PlanCheckoutCta({
     if (gated) return;
     let canceled = false;
     void (async () => {
-      if (wantsNewClinic(new URLSearchParams(window.location.search))) return;
-      const session = getSession() ?? await ensureSession();
-      if (!session?.tenantId || session.role === "admin") return;
+      const newClinic = wantsNewClinic(new URLSearchParams(window.location.search));
+      const session = newClinic ? null : getSession() ?? await ensureSession().catch(() => null);
+      const audience = checkoutAudience({ newClinic, session });
+      if (canceled) return;
+      setMountRead((read) => ({ ...read, audience }));
+      if (audience !== "clinic" || !session) return;
       try {
         const ent = await readCardEntitlement(`${session.tenantId}:${session.token}`);
         if (!canceled) setCardDecision(decideCta(ent, plan));
@@ -239,16 +259,19 @@ export function PlanCheckoutCta({
         {pending ? "Verificando assinatura…" : cardDecision.kind === "add-product" ? "Adicionar à minha assinatura" : label}
       </button>
 
-      {/* Pre-checkout billing disclosure — must be visible before Stripe's
-          hosted Checkout page, which this button can navigate straight to
-          for a logged-in tenant. Renders nothing for a PreCheck-only
+      {/* Pre-checkout trial disclosure, for the purchases that start a trial
+          (anonymous signup, nova-clinica). Renders nothing for a PreCheck-only
           purchase (see catalogRequiresWhatsappCoexistence).
+
+          Hidden for a clinic session buying for its own clinic: that logged-in
+          checkout has no trial, so "Sem cobrança agora" would be false. Hidden
+          until the mount read knows the audience, so it never flashes.
 
           Suppressed entirely behind the launch gate: it is a disclosure ABOUT
           a checkout the button currently cannot reach, so showing it would
           promise a trial nobody can start (and it would fire a
           /public/checkout-config request per card for nothing). */}
-      {!gated && <CheckoutTrialNotice catalogIds={purchaseCatalogIds} />}
+      {!gated && showsTrialNotice(mountRead.audience) && <CheckoutTrialNotice catalogIds={purchaseCatalogIds} />}
 
       {secondaryHref && secondaryLabel && (
         <Link
