@@ -1,0 +1,155 @@
+# CHECKPOINT — funil de compra da Brain (TASK-115, parte do brain-frontend)
+
+TASK-115, Plano 4 (de 5). Estado: **LOCAL** — commitado na branch `task/TASK-115-frontend-funnel` (base `main` `2c004f4`), **não** enviado,
+**não** deployado. Nenhum objeto Stripe real foi criado e nenhum serviço real foi usado.
+Especificação: `tasks/TASK-115/SPEC.md` (a seção 9 prevalece) e `tasks/TASK-115/PLAN_4_FRONTEND_FUNNEL.md`, no repo de orquestração BRAIN.
+
+**Portão de lançamento fechado nesta branch.** `PRODUCT_LAUNCHED` (`app/(site)/_lib/launch.ts`) continua `false` aqui: os três planos da
+secretarIA aparecem com preço, mas o botão leva à lista de espera ("Falar com a equipe"). A virada para `true` é um commit de uma linha em
+**outra branch**, `task/TASK-115-launch-flip`, que só entra em `main` como último passo da liberação (Plano 5, passo 5).
+SHA da branch de virada: `<preencher na Task 10 — ainda não criada>`.
+
+## O que entrou aqui (âncoras por nome, não por linha)
+
+1. **Planos e preços exibidos.** `PRICING.secretaria` (secretarIA Mensal, R$ 149,99/mês), `PRICING.secretariaAnual` (R$ 1.498,89/ano) e
+   `PRICING.combo` (PreCheck + secretarIA, R$ 339,99/mês, com a cota do PreCheck Basic) em `app/(site)/_lib/pricing.ts`, com
+   `SECRETARIA_USAGE_NOTE` ("+ R$ 5 por consulta marcada pela secretarIA") e `ANNUAL_DISCOUNT_NOTE` ("mais de R$ 300 de desconto").
+   Valores só de exibição: o cliente nunca calcula nem envia preço. `PURCHASABLE_PLANS` e `PLAN_FAMILIES` em `app/(site)/cadastro/lib/plans.ts`,
+   `PLAN_LABELS` em `lib/billing-copy.ts` e `CatalogPlanId` (`secretaria_anual`) em `lib/manage-api.ts` acompanham. Seção de preços da
+   landing: `components/landing/Pricing.tsx` (três cartões da secretarIA; com o portão fechado só o cartão PreCheck compra).
+2. **Lista de ofertas permitidas e roteamento.** `lib/offer-routing.ts` é o único lugar que decide quais valores de plano, catálogo e
+   `precheck_template_slug` podem viajar numa URL do funil: `OFFER_PLAN_IDS`, `parseOffer` (membership em lista fixa, regex no slug, limite de
+   4 ids com o plano sempre em `catalogIds[0]`, `?plan=constructor` não resolve), `assinarPath`, `plansPagePath`, `accountGateRoutes`
+   (`existingAccount` → `/login?next=…`, `newAccount` → `/cadastro` ou `/secretaria/cadastro` com `novo=1`), `cadastroGateRedirect` e
+   `plansDestination` (só aceita o que passa por `safeNextPath` e tem caminho exatamente `/app/planos`; devolve a URL **reconstruída**, nunca o
+   texto recebido). `resolvePlan` (`cadastro/lib/plans.ts`) e `anonymousCheckoutRoute` (`lib/checkout-cta.ts`) passaram a delegar a `parseOffer`.
+3. **Pergunta "Você já tem conta na Brain?".** Rota estática nova `/assinar` (`app/(site)/assinar/page.tsx`, decisão pura em
+   `assinarView` de `view.ts`, precedência `planos` > `invalid` > `waitlist` > `question`; `probeSignedIn` trata conta pessoal viva como
+   logada, ver R4). `/cadastro` sem `novo=1` (e `/secretaria/cadastro`, que o reexporta) redireciona para `/assinar` mantendo os parâmetros
+   permitidos (`cadastroGateRedirect`); o link antigo do PreCheck (`/cadastro?plan=precheck_basic&precheck_template_slug=cardiologia`) chega ao
+   wizard com o slug intacto. Cartões de apoio extraídos para `app/(site)/_components/FunnelCards.tsx` e `BrandHeader.tsx`.
+4. **Login que serve qualquer tipo de conta no caminho dos planos.** `app/(SignOut)/login/page.tsx`: com `next` aceito por `plansDestination`,
+   entra primeiro pelo login de conta (`loginPersonalAccount`, que atende conta com mais de uma clínica) e só cai no login legado quando
+   `shouldUseLegacyLogin` (`lib/plans-access.ts`: 503 `staff_account_not_enabled` ou 409 `requires_password_change`) diz que a conta não
+   serve; mostra o link "Não consigo entrar". Novo `listPersonalMemberships` em `lib/manage-api.ts` (`GET /auth/account/memberships`).
+5. **Página logada `/app/planos`.** `lib/plans-page.ts`: `plansBoot` decide **qual clínica compra** (admin, pronta, login, sem clínica, uma
+   clínica = selecionar, várias = **perguntar, nunca escolher sozinho**) e `readPlansBoot` define a ordem (sessão de clínica em memória, depois
+   conta pessoal, depois o cookie de renovação); `offerAction` decide o que cada cartão pode fazer (gated, atual, checkout, add-product,
+   bloqueado, falar com a equipe). Página e cartões em `app/(site)/app/planos/{page.tsx,offers.ts,planos.css}`. Em `lib/add-product.ts`:
+   `LIVE_SUBSCRIPTION_STATUSES`, `isPlanSwitchOnly`, `SWITCH_PLAN_MESSAGE` e a regra nova de `decideCta` (assinatura viva nunca vai para um
+   segundo checkout; anual e combo só pela equipe; clínica com plano anual não recebe add-product). `PlanCheckoutCta` ganhou
+   `checkoutAudience`/`showsTrialNotice` (R2) e `checkoutErrorMessage` trata 403 `billing_role_required`.
+6. **Cadastro genérico da Brain.** `ContactStep` sem texto de privacidade e com rótulos genéricos; `nextStepId` saiu de `CadastroWizard.tsx` para
+   `app/(site)/cadastro/lib/steps.ts` (secretarIA Mensal/Anual passam por `addons`, o combo vai direto ao explicador do período de teste);
+   `PlanStep`, `SummaryStep`, `TestWindowExplainerStep` e `CheckoutTrialNotice` com texto de ciclo "de cobrança" e a linha "+ R$ 5" (R3, R8, R10, R11).
+7. **Privacidade só depois de assinar.** `app/(site)/cadastro/lib/consent.ts`: `PRIVACY_VERSION` (`"2026-12-07"`), `privacyPolicyHref` (monta o link da
+   política só a partir do endereço configurado do Portal, `/privacidade/`) e `acceptThenEnter` (espera no máximo 5 s a gravação e **entra de
+   qualquer jeito**, R9). Em `app/(site)/checkout/sucesso/page.tsx` a visão `ready-privacy` mostra o link (`rel="noopener noreferrer"`) e o botão
+   "Aceitar e entrar", que chama `acceptPrivacyPolicy` (`lib/manage-api.ts`) e depois `enterPortal`. Vale para o cadastro frio e para o cupom de
+   cortesia; a volta do console não passa por aí.
+8. **Admin "Cadastros".** `lib/inbound-leads.ts` (`inboundLeadsQuery`, `STAGE_LABEL`, `CONTACT_LABEL`, `contactActions`),
+   `app/(site)/admin/inbound/_components/InboundLeadsView.tsx` e duas abas em `app/(site)/admin/inbound/page.tsx` (`Demonstrações` continua o
+   padrão; `Cadastros` é novo). Chamadas `adminListInboundLeads`, `adminPatchInboundLead` e `adminDeleteInboundLead` em `lib/manage-api.ts`;
+   nomes legíveis dos add-ons em `lib/signup-addon-labels.ts`. Excluir pede confirmação; nenhuma linha de lead vai para `console.*`.
+
+Testes novos ou ampliados (vitest em node, sem jsdom): `lib/__tests__/offer-routing.test.ts`, `plans-page.test.ts`, `plans-access.test.ts`,
+`inbound-leads.test.ts`, `inbound-leads-view.test.ts`, `add-product.test.ts`, `checkout-cta.test.ts`, `plan-checkout-cta.test.ts`,
+`manage-api.test.ts`; `app/__tests__/assinar-routes.test.ts` (guarda de fonte do funil), `checkout-sucesso.test.ts`, `pricing-section.test.ts`,
+`launch-gate.test.ts`; `app/(site)/assinar/__tests__/view.test.ts`; `app/(site)/cadastro/lib/__tests__/{steps,consent,plans,plan-step,summary-step}.test.ts`.
+
+## Contratos do servidor de que depende
+
+Este repo só consome; nada aqui define preço ou etapa de lead.
+
+**brain-api, Plano 1 (leads e privacidade, migração `0045_*`):**
+- `POST /billing/privacy-acceptance` com `{"version": "2026-12-07"}`, sessão de clínica, resposta 204. O tenant vem da sessão, não do corpo.
+- `GET /admin/inbound-leads?stage=&abandoned=&skip=&limit=` (forma `Page`), `PATCH /admin/inbound-leads/{id}` com `{"contact_status": …}` e
+  `DELETE /admin/inbound-leads/{id}` (204). Só papel admin. **A resposta do PATCH precisa trazer `abandoned`** (o tipo `AdminInboundLead` do front
+  exige); confirmar quando as rotas existirem.
+- O lead é gravado pelo servidor dentro do cadastro verificado; `POST /public/signup-intents` não mudou, então o front não envia nada novo no cadastro.
+
+**brain-api, Plano 2 (cobrança):**
+- Ids de catálogo `secretaria_anual` (novo) e `secretaria_basico`/`complete_clinic_combo` reprecificados; o front só envia ids de uma lista permitida.
+- O plano anual cria a assinatura no servidor, em modo de cobrança flexível (intervalos mistos: anual fixo + consulta marcada mensal), depois de um
+  Checkout de salvar cartão; o front chama o **mesmo** endpoint de checkout. O Checkout de assinatura do logado não aplica período de teste (base de R2).
+- Add-product da secretarIA em assinatura viva do PreCheck anexa o preço mensal e o de consulta marcada e cobra o proporcional na hora (a tela diz isso
+  antes de confirmar: `describeCharge`, R1).
+
+**Já existentes em `main` do brain-api, agora consumidos:** `GET /auth/account/memberships`, `POST /auth/account/login`, login legado `POST /auth/token`
+(com os dois códigos de `shouldUseLegacyLogin`), `GET /entitlements`, `POST /billing/portal`, `POST /billing/checkout`.
+
+**secretarIA, Plano 3:** nenhum contrato chamado por este repo. Só a frase "+ R$ 5 por consulta marcada" depende de a cobrança por consulta existir.
+
+## Ordem de liberação (decisão do dono, não executar)
+
+Migrações do brain-api (`0045`, depois `0046`+) → brain-api (Planos 1 e 2) → secretarIA (API **e** worker) → **este repo** → variáveis/flags → por
+último a virada do portão (`task/TASK-115-launch-flip`), só depois de existirem os preços reais no Stripe e de uma compra de sandbox provada
+(inclusive secretarIA Anual com o add-on de analytics, ver pendências). Com o portão fechado, este repo contra um brain-api antigo degrada sem
+quebrar: o funil do PreCheck funciona, "Aceitar e entrar" entra mesmo se a gravação falhar (R9) e a aba Cadastros mostra erro até as rotas existirem.
+O nginx já serve as duas rotas novas (`try_files $uri $uri.html $uri/`); nenhum ajuste de Dockerfile ou nginx.
+
+## Decisões tomadas na construção (R1 a R13)
+
+| # | Decisão | Custo se estiver errada |
+|---|---|---|
+| R1 | `describeCharge` (`lib/add-product.ts`): a linha da secretarIA passa a dizer R$ 5 por consulta marcada, na mesma fatura (a antiga falava de cobrança por paciente/profissional/lembrete); teste atualizado | uma linha de texto |
+| R2 | `PlanCheckoutCta` não mostra `CheckoutTrialNotice` quando uma sessão de clínica compra para a própria clínica (o checkout do logado não tem teste grátis); visitante e "nova clínica" mantêm o aviso | uma divulgação escondida do logado, fácil de restaurar |
+| R3 | `PlanStep.tsx` (escolha mensal/anual no cadastro) ganha texto correto da secretarIA, a linha "+ R$ 5" e a nota do desconto anual | edição de texto |
+| R4 | `/assinar` trata conta pessoal viva (`ensurePersonalAccount`) como logada e manda para `/app/planos`: quem tem várias clínicas e nenhuma escolhida também já está logado | uma requisição a mais; duas linhas a remover |
+| R5 | Ordem de `readPlansBoot`: sessão de clínica em memória, depois conta pessoal (pergunta qual clínica), depois o cookie de renovação; sessão sem clínica e sem conta pessoal vira `no-clinic`, não `/login` | reordenar poucas linhas |
+| R6 | Clínica com plano **anual** vivo recebe "fale com a equipe" para qualquer add-product (misturar intervalos fica fora, SPEC 2) | uma clínica anual precisa falar com a equipe para somar o PreCheck |
+| R7 | Falha ao consultar a conta pessoal em `readPlansBoot` não é engolida (conflitaria com "nunca cair numa clínica em silêncio") | uma tela de tentar de novo num soluço de rede |
+| R8 | `CheckoutTrialNotice` diz "o ciclo de cobrança começa", não "o ciclo mensal" (falso para o anual) | duas palavras |
+| R9 | `acceptThenEnter` espera no máximo 5 s e entra de qualquer jeito (SPEC 6.3: "uma falha nunca deixa o cliente que pagou de fora" vale também para chamada pendurada) | uma aceitação não gravada numa rede muito lenta |
+| R10 | O explicador do período de teste também diz "ciclo de cobrança" (o comprador anual passa por ele) | uma frase |
+| R11 | O resumo do cadastro mostra "+ R$ 5 por consulta marcada" para qualquer seleção com secretarIA (o comprador do combo não via isso dentro do cadastro) | remover uma linha |
+| R12 | Ações do lead dizem "Marcar como convertido" (não "Converter em tenant", que sugeriria que uma clínica é criada) | um rótulo |
+| R13 | Id de add-on no cartão do lead mostra o nome do add-on, não "Plano contratado" | um rótulo |
+
+## Pendências menores adiadas (nenhuma bloqueia)
+
+- **`/assinar`:** `probeSignedIn` só tem guarda de fonte, e uma sonda que nunca responde não tem tempo limite; comentários antigos (cabeçalho de `plans.ts`,
+  `LaunchWaitlistForm`/`LaunchWaitlistModal`, `PlanCheckoutCta`) ainda dizem que o anônimo vai para `/cadastro`.
+- **Login:** o caminho `requires_password_change` envia a senha duas vezes e deixa sessão sem clínica (igual ao caminho existente de role-home; a página de planos
+  pode devolver para o login); falta teste de comportamento do ramo; admin no caminho dos planos vê "E-mail ou senha incorretos"; "Esqueci a senha" perde o destino
+  dos planos.
+- **`/app/planos`:** `?intencao=nova-clinica` digitado à mão leva "Contratar" para `/criar-clinica`; os add-ons da oferta não vão para o checkout do logado;
+  401 em `listPersonalMemberships` mostra "verifique a conexão" sem saída; clínica anual em `trialing`/`past_due`/`unpaid` ainda recebe as mensagens antigas
+  (aplicar o bloqueio anual a todo status vivo, acima das checagens de status em `decideCta`); regex negativa vazia em `assinar-routes.test.ts`.
+  **Pré-existente:** o refresh de 401 em `manageFetch` adota a clínica do cookie sem checar `tenantId` (uma ação de cobrança pode rodar para outra clínica que a
+  mostrada, após trocar de clínica em outra aba): candidato a tarefa própria.
+- **Cadastros e vitrine:** `plans.ts` tem cast e guarda `!meta` mortos, `ResolvedPlan.planId` poderia ser `OfferPlanId`, a regex do slug está duplicada em
+  `cadastro/page.tsx`; cartão "Disponível" só no mensal, teste do portão aceita um único "Falar com a equipe", ramo `mk-plan__price--text` parece morto.
+- **Pós-pagamento (`/checkout/sucesso`):** sessão morta com Portal sem endereço utilizável pode cair em `/login` em vez de `/app/billing`; duplo clique rápido pode enviar a
+  aceitação duas vezes (falta guarda por ref); aceitação mais lenta que 5 s é abortada pela navegação (`keepalive: true` ajudaria); `checkout-sucesso.test.ts`
+  simula hooks por posição (frágil).
+- **Admin:** comentário de `lib/signup-addon-labels.ts` desatualizado (diz bater com "Módulos ativos"; `ADDON_LABELS` de `billing-copy.ts` hoje diz "Relatórios detalhados da clínica"
+  e o mapa diz "Dashboard Avançado": reconciliar ou reescrever); `lib/inbound-leads.ts` mistura rótulos, query e reducer; `formatDate` quase duplicado; sem botão de tentar de
+  novo se a primeira carga falhar; sem guarda de desmontagem (inofensivo no React 19); testes da view simulam `useCallback`/`useEffect`; abas aninhadas sem painéis.
+
+## Itens em aberto para o dono
+
+1. **`STAFF_ACCOUNT_CREDENTIALS_ENABLED` precisa estar ligado em produção** (flag do brain-api; no código o padrão é ligado, mas não dá para conferir o ambiente daqui). Sem
+   isso quem tem várias clínicas não consegue entrar para comprar.
+2. **Texto do teste grátis.** O aviso (`CheckoutTrialNotice`) e a página do Stripe ainda apresentam o teste como espera pela aprovação do WhatsApp; confirmar que isso continua
+   verdadeiro para como a secretarIA passa a ser vendida (decisão D7: manter o período de teste existente).
+3. **A confirmação de privacidade é pedida só na tela de pagamento concluído** (decisão do dono). Quem fechar a aba ali fica sem aceite gravado.
+4. **Plano anual com o add-on de analytics** precisa ser provado no sandbox do Stripe: a compra de teste deve incluir secretarIA Anual **com** o add-on. No cliente funciona; o
+   Plano 2 cria essa assinatura em modo flexível (intervalos mistos) e depende de ser liberado antes deste repo.
+5. **A tela admin Cadastros não está provada em navegador** até as rotas `/admin/inbound-leads` existirem no brain-api (no momento desta escrita o worktree do brain-api tinha o registro do
+   lead, a aceitação de privacidade e o webhook, mas ainda não essas rotas).
+
+## Validação (2026-12-07, a partir de `C:\TECH\...`)
+
+- `npm test`: **39 arquivos / 534 testes**, todos passando (a base em `main` `2c004f4` era 24 arquivos / 349 testes).
+- `.\node_modules\.bin\tsc.cmd --noEmit`: exit 0.
+- `npm run build` (sem `NEXT_PUBLIC_*`): "Compiled successfully", 33 páginas estáticas; `out\assinar\index.html` e `out\app\planos\index.html` existem; a string
+  `Program Files` aparece em **0** dos 111 arquivos de `out\_next\static` (e em nenhum HTML/TXT de `out`).
+- `npm run lint` não é rodado (ESLint não instalado; trava em prompt interativo).
+
+## Pendências / não provado
+
+- **Nada disto foi visto em navegador ainda.** A prova até aqui é teste (guardas de fonte, renderização em servidor, funções puras), `tsc` e o build estático. A verificação
+  em navegador local (landing, `/assinar`, wizard, `/app/planos` com uma e com várias clínicas, redirecionamentos abertos recusados, `return_to` do console, aba Cadastros) é a Task 11
+  do plano, depois da revisão de segurança independente.
+- Compra real, preços reais do Stripe e entrega da cobrança por consulta marcada não foram tocados: pertencem aos Planos 2, 3 e 5.
