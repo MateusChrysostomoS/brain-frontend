@@ -119,6 +119,12 @@ describe("/app/planos logged-in plans page (TASK-115)", () => {
     expect(code(PLANOS)).toContain("isPurchaseGated(");
   });
 
+  // Ruling R15: which cards show it is driven in lib/__tests__/plans-page.test.ts.
+  it("renders the no-test-period line from noTrialNote with the page's note style", () => {
+    expect(code(PLANOS)).toMatch(/noTrialNote\(plan, action\)/);
+    expect(code(PLANOS)).toMatch(/className="planos-note"[^>]*>\{noTrial\}/);
+  });
+
   // readPlansBoot (lib/plans-page.ts) is where the account probe is awaited; its
   // behaviour test is in lib/__tests__/plans-page.test.ts. This guards the source.
   it("boots through readPlansBoot and never swallows the account probe error", () => {

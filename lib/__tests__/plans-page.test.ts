@@ -2,7 +2,15 @@ import { describe, expect, it } from "vitest";
 
 import type { Entitlements, PersonalMembership, Session } from "../manage-api";
 import type { OfferPlanId } from "../offer-routing";
-import { offerAction, plansBoot, probeSignedIn, readPlansBoot, type PlansBootDeps } from "../plans-page";
+import {
+  NO_TRIAL_NOTE,
+  noTrialNote,
+  offerAction,
+  plansBoot,
+  probeSignedIn,
+  readPlansBoot,
+  type PlansBootDeps,
+} from "../plans-page";
 import { PLANS_PAGE_OFFERS } from "../../app/(site)/app/planos/offers";
 
 // TASK-115 / Plan 4 Task 5 — the logged-in plans page /app/planos. A purchase starts
@@ -129,6 +137,33 @@ describe("plansBoot", () => {
     const boot = plansBoot({ session: null, hasPersonalAccount: false, memberships: null, destination: "https://evil.example/x" });
     expect(boot).toEqual({ kind: "login", href: "/login?next=%2Fapp%2Fplanos" });
   });
+});
+
+// Ruling R15: a logged-in purchase has no test period (the landing promises one only
+// to NEW accounts), so every buyable card that includes secretarIA says so.
+describe("noTrialNote", () => {
+  it("is the exact honest line", () => {
+    expect(NO_TRIAL_NOTE).toBe("Sem período de teste: a cobrança começa assim que você confirmar o pagamento.");
+  });
+
+  it.each<[Entitlements | null, OfferPlanId, boolean, boolean]>([
+    // buyable secretarIA offers (checkout or add-product): the line shows
+    [null, "secretaria_basico", false, true],
+    [null, "secretaria_anual", false, true],
+    [null, "complete_clinic_combo", false, true],
+    [ent({}), "secretaria_basico", false, true],
+    // PreCheck-only cards: never
+    [null, "precheck_start", false, false],
+    [null, "precheck_basic", false, false],
+    [null, "precheck_advanced", false, false],
+    // "Fale com a equipe" / "Em breve" / current / blocked: no purchase, no line
+    [ent({}), "secretaria_anual", false, false],
+    [ent({}), "complete_clinic_combo", false, false],
+    [null, "secretaria_basico", true, false],
+    [ent({ plan: "secretaria_basico", secretaria: true, precheck: false }), "secretaria_basico", false, false],
+    [ent({ status: "past_due" }), "secretaria_basico", false, false],
+  ])("noTrialNote(%j, %s, gated=%s) shows=%s", (e, plan, gated, shows) =>
+    expect(noTrialNote(plan, offerAction(e, plan, gated))).toBe(shows ? NO_TRIAL_NOTE : null));
 });
 
 describe("PLANS_PAGE_OFFERS", () => {

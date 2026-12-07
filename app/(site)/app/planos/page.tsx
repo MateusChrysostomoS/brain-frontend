@@ -32,6 +32,7 @@ import {
 } from "@/lib/manage-api";
 import { parseOffer, plansPagePath, type Offer } from "@/lib/offer-routing";
 import {
+  noTrialNote,
   offerAction,
   plansLoginHref,
   readPlansBoot,
@@ -287,6 +288,7 @@ function PlansGrid({ offer, loginHref }: { offer: Offer | null; loginHref: strin
           const chosen = plan === offer?.plan;
           const catalogIds = chosen && offer ? offer.catalogIds : [plan];
           const action = offerAction(ent, plan, isPurchaseGated(catalogIds));
+          const noTrial = noTrialNote(plan, action);
           return (
             <article key={plan} className={"planos-card" + (chosen ? " is-highlighted" : "")}>
               <div className="planos-tags">
@@ -308,6 +310,7 @@ function PlansGrid({ offer, loginHref }: { offer: Offer | null; loginHref: strin
                 ))}
               </ul>
               <div className="planos-action">
+                {noTrial && <p className="planos-note">{noTrial}</p>}
                 {(action.kind === "checkout" || action.kind === "add-product") && (
                   <PlanCheckoutCta plan={plan} catalogIds={catalogIds} label="Contratar" featured={chosen} />
                 )}
