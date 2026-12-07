@@ -42,3 +42,14 @@ describe("/assinar account gate (TASK-115)", () => {
     expect(src).toContain("router.replace(");
   });
 });
+
+describe("/login on the plans path (TASK-115)", () => {
+  const LOGIN = "app/(SignOut)/login/page.tsx";
+
+  it("uses the account login first and offers help for accounts that cannot sign in", () => {
+    const src = code(LOGIN);
+    expect(src).toContain("plansDestination(");
+    expect(src).toContain("shouldUseLegacyLogin(");
+    expect(src).toContain("Não consigo entrar");
+  });
+});

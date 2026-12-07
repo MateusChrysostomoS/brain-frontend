@@ -607,6 +607,30 @@ export function checkoutPersonalClinic(operation: string): Promise<{ checkout_ur
   return personalFetch(`/auth/account/clinics/${encodeURIComponent(operation)}/checkout`, { method: "POST" });
 }
 
+export type PersonalMembership = {
+  userId: string | null;
+  tenantId: string;
+  clinicName: string;
+  status: "active" | "pending_invite" | "revoked" | "pending_first_access";
+};
+type PersonalMembershipWire = {
+  user_id: string | null;
+  tenant_id: string;
+  clinic_name: string;
+  status: PersonalMembership["status"];
+};
+
+// MANAGE-API CALL SITE #18 — the proved account's clinics; listing opens no clinic.
+export async function listPersonalMemberships(): Promise<PersonalMembership[]> {
+  const wire = await personalFetch<PersonalMembershipWire[]>("/auth/account/memberships");
+  return wire.map((m) => ({
+    userId: m.user_id ?? null,
+    tenantId: m.tenant_id,
+    clinicName: m.clinic_name,
+    status: m.status,
+  }));
+}
+
 // MANAGE-API CALL SITE #17 — same personal selection contract used by the console.
 // A clinical URL hint never grants access and never selects a remembered alternative.
 export async function selectPersonalClinic(userId: string): Promise<Session> {

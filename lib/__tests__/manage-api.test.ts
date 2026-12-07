@@ -1797,3 +1797,26 @@ describe("no session credential reaches a store page scripts can read", () => {
     }
   });
 });
+
+describe("listPersonalMemberships", () => {
+  it("lists the account's clinics with the personal proof and maps the wire", async () => {
+    fetchMock.mockResolvedValueOnce(
+      mockResponse(200, { account_token: "acct", email: "person@example.com", name: "Person" }),
+    );
+    await api.loginPersonalAccount("person@example.com", "Password123");
+
+    fetchMock.mockResolvedValueOnce(
+      mockResponse(200, [
+        { user_id: "u1", tenant_id: "t1", clinic_name: "Clínica A", status: "active" },
+      ]),
+    );
+    const memberships = await api.listPersonalMemberships();
+
+    expect(memberships).toEqual([
+      { userId: "u1", tenantId: "t1", clinicName: "Clínica A", status: "active" },
+    ]);
+    const call = fetchMock.mock.calls[1];
+    expect(call[0]).toBe("/auth/account/memberships");
+    expect(call[1].headers.Authorization).toBe("Bearer acct");
+  });
+});
