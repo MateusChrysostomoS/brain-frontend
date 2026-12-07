@@ -4,9 +4,10 @@ const PLAN_LABELS: Record<string, string> = {
   precheck_start: "PreCheck Inicial",
   precheck_basic: "PreCheck Básico",
   precheck_advanced: "PreCheck Avançado",
-  secretaria_basico: "secretarIA Básico",
-  complete_clinic_combo: "Brain Completo",
-  "brain-completo": "Brain Completo",
+  secretaria_basico: "secretarIA Mensal",
+  secretaria_anual: "secretarIA Anual",
+  complete_clinic_combo: "PreCheck + secretarIA",
+  "brain-completo": "PreCheck + secretarIA",
   free: "Gratuito",
 };
 

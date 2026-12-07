@@ -42,9 +42,10 @@ export const EMPTY_CONTACT: ContactFields = {
 export type SignupAddonId = "analytics_bi_advanced";
 export const SIGNUP_ADDON_IDS: readonly SignupAddonId[] = ["analytics_bi_advanced"];
 
-// Every step the wizard can visit. `plan` abre o wizard só quando a família do
-// plano tem mais de uma faixa comprável (planChoices em lib/plans.ts) — hoje
-// PreCheck Basic/Advanced; secretarIA tem uma só e pula direto para `contact`.
+// Every step the wizard can visit. `plan` opens the wizard only when the plan's
+// family has more than one sellable option (planChoices in lib/plans.ts): the
+// PreCheck tiers, or secretarIA monthly/yearly once the launch gate is open.
+// With nothing to choose, the wizard starts at `contact`.
 // `dedicated_number` and `page_creation` are conditional guided screens, and
 // `addons`/`test_window` are shown only for a secretarIA purchase — see
 // CadastroWizard's transition table.

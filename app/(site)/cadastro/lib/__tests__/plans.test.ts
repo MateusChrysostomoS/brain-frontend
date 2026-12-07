@@ -3,9 +3,21 @@
 // (`plan_change_not_allowed` no brain-api): um erro aqui não é corrigível pela
 // pessoa depois, só apagando a conta.
 
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { planChoices, resolvePlan, isPrecheckPlan } from "../plans";
 import { PRICING, PRECHECK_QUOTA } from "../../../_lib/pricing";
+
+// The launch gate is a code constant; mocked here so both sides (closed and open)
+// are covered whatever the branch currently ships.
+const gate = vi.hoisted(() => ({ closed: true }));
+vi.mock("../../../_lib/launch", () => ({
+  isPurchaseGated: (ids: string[]) =>
+    gate.closed && ids.some((i) => i.startsWith("secretaria") || i === "complete_clinic_combo"),
+}));
+
+afterEach(() => {
+  gate.closed = true;
+});
 
 function resolve(qs: string) {
   const plan = resolvePlan(new URLSearchParams(qs));
@@ -32,8 +44,32 @@ describe("resolvePlan", () => {
   it("devolve null para plano ausente ou desconhecido", () => {
     expect(resolvePlan(new URLSearchParams(""))).toBeNull();
     expect(resolvePlan(new URLSearchParams("plan=nao_existe"))).toBeNull();
-    // O combo não tem checkout self-service — não pode ser resolvido nem por link.
-    expect(resolvePlan(new URLSearchParams("plan=complete_clinic_combo"))).toBeNull();
+  });
+
+  it("resolves secretaria_anual and the combo", () => {
+    expect(resolve("plan=secretaria_anual")).toMatchObject({
+      planId: "secretaria_anual",
+      label: "secretarIA Anual",
+    });
+    expect(resolve("plan=complete_clinic_combo")).toMatchObject({
+      planId: "complete_clinic_combo",
+      label: "PreCheck + secretarIA",
+    });
+  });
+
+  it("no plan tagline promises WhatsApp or pay-only-for-usage", () => {
+    // The channel today is the Portal and secretarIA now has a fixed price, so
+    // both old promises are false.
+    for (const id of [
+      "precheck_start",
+      "precheck_basic",
+      "precheck_advanced",
+      "secretaria_basico",
+      "secretaria_anual",
+      "complete_clinic_combo",
+    ]) {
+      expect(resolve(`plan=${id}`).tagline, id).not.toMatch(/WhatsApp|só pelo que usar/);
+    }
   });
 });
 
@@ -55,10 +91,22 @@ describe("planChoices", () => {
     expect(deStart).toEqual(deBasic);
   });
 
-  it("não inventa escolha quando a família tem uma faixa só", () => {
-    // secretarIA tem um plano comprável — uma lista de um item não é decisão, e o
-    // wizard tem de pular o passo inteiro.
+  it("does not invent a choice without two sellable options", () => {
+    // With the gate closed no secretarIA option can be sold, so there is nothing
+    // to decide and the wizard has to skip the whole step.
+    gate.closed = true;
     expect(planChoices(resolve("plan=secretaria_basico"))).toEqual([]);
+  });
+
+  it("offers monthly vs yearly only once the gate is open", () => {
+    gate.closed = true;
+    expect(planChoices(resolve("plan=secretaria_anual"))).toEqual([]);
+
+    gate.closed = false;
+    expect(planChoices(resolve("plan=secretaria_anual")).map((c) => c.planId)).toEqual([
+      "secretaria_basico",
+      "secretaria_anual",
+    ]);
   });
 
   it("herda os add-ons do ?catalog= em toda alternativa", () => {

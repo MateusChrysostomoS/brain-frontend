@@ -7,10 +7,9 @@ import type { CatalogPlanId } from "@/lib/manage-api";
 import { PRICING, type PricingPlan } from "../../_lib/pricing";
 import { isPurchaseGated } from "../../_lib/launch";
 
-// Plans this wizard can actually check out. Deliberately excludes the combo
-// (`complete_clinic_combo`, catalogIds: null in _lib/pricing.ts) — Phase 2
-// (PreCheck/combo Stripe Prices) is out of scope, so combo stays unpurchasable
-// even if a stray `?plan=complete_clinic_combo` link is ever created.
+// Plans this wizard can actually check out. The secretarIA ones, the combo
+// included, are still subject to the launch gate (_lib/launch.ts), which the
+// pages apply before showing the wizard.
 //
 // PreCheck is now three purchasable tiers (precheck_start/precheck_basic/
 // precheck_advanced, 2026-09-03) — see resolvePlan below for the
@@ -18,7 +17,7 @@ import { isPurchaseGated } from "../../_lib/launch";
 const PURCHASABLE_PLANS: Record<string, { label: string; tagline: string }> = {
   precheck_start: {
     label: "PreCheck Start",
-    tagline: "Cota mensal de pré-consultas no WhatsApp",
+    tagline: "Cota mensal de pré-consultas",
   },
   precheck_basic: {
     label: "PreCheck Basic",
@@ -26,11 +25,19 @@ const PURCHASABLE_PLANS: Record<string, { label: string; tagline: string }> = {
   },
   precheck_advanced: {
     label: "PreCheck Advanced",
-    tagline: "Cota mensal maior de pré-consultas no WhatsApp",
+    tagline: "Cota mensal maior de pré-consultas",
   },
   secretaria_basico: {
-    label: "secretarIA Básico",
-    tagline: "Converse e agende no WhatsApp — pague só pelo que usar",
+    label: PRICING.secretaria.name,
+    tagline: PRICING.secretaria.tagline,
+  },
+  secretaria_anual: {
+    label: PRICING.secretariaAnual.name,
+    tagline: PRICING.secretariaAnual.tagline,
+  },
+  complete_clinic_combo: {
+    label: PRICING.combo.name,
+    tagline: PRICING.combo.tagline,
   },
 };
 
@@ -65,18 +72,19 @@ export function resolvePlan(searchParams: URLSearchParams): ResolvedPlan | null 
 
 // Preço/bullets por id de plano, derivados de PRICING em vez de redigitados: a
 // vitrine e o wizard têm de prometer a MESMA coisa. `catalogIds[0]` é o id do
-// plano em toda entrada que tem checkout ligado (o combo tem `null` e cai fora).
+// plano em toda entrada que tem checkout ligado.
 const PRICING_BY_PLAN_ID: Record<string, PricingPlan> = Object.fromEntries(
   Object.values(PRICING)
     .filter((p) => (p.catalogIds?.length ?? 0) > 0)
     .map((p) => [p.catalogIds![0], p]),
 );
 
-// Trocas legítimas: planos que são alternativas comerciais entre si, do MESMO
-// produto. Hoje só o PreCheck tem faixas (três, desde 2026-09-03); secretarIA
-// tem uma única e por isso não vira escolha (uma lista de um item não é uma
-// decisão, é um obstáculo). A ordem aqui é a que o passo de escolha renderiza:
-// da menor cota para a maior, igual à vitrine.
+// Legitimate swaps: plans that are commercial alternatives to each other within
+// the SAME product. PreCheck has three tiers (since 2026-09-03); secretarIA has
+// one plan paid monthly or yearly (TASK-115). The combo belongs to no family: it
+// bundles two products rather than being an alternative inside one. The order
+// here is the order the choice step renders, matching the storefront: smallest
+// quota first, and monthly before yearly.
 //
 // Por que a escolha vive AQUI, antes do primeiro card, e não depois:
 // `PATCH /public/signup-intents/{id}` recusa mudança de plano com
@@ -85,6 +93,7 @@ const PRICING_BY_PLAN_ID: Record<string, PricingPlan> = Object.fromEntries(
 // ainda pode mudar sem apagar e refazer o cadastro.
 const PLAN_FAMILIES: readonly (readonly string[])[] = [
   ["precheck_start", "precheck_basic", "precheck_advanced"],
+  ["secretaria_basico", "secretaria_anual"],
 ];
 
 // Um plano oferecível no passo de escolha: o ResolvedPlan que o wizard usaria,

@@ -1083,9 +1083,10 @@ export async function setPassword(
 
 // Assignable catalog plan ids (§3.2; "free" is not purchasable — rejected by the
 // backend with 422). The old secretaria_ferro/secretaria_bronze_1/secretaria_bronze_2
-// tier ladder was collapsed (2026-07-22) into one fully-metered plan, secretaria_basico
-// (no flat/anchor price — billed on active professionals, billable patients, and
-// reminders sent outside the WhatsApp 24h window).
+// tier ladder was collapsed (2026-07-22) into secretaria_basico. Since TASK-115
+// secretarIA has a fixed price plus a fee per booked appointment, sold monthly
+// (secretaria_basico), yearly (secretaria_anual) or bundled with PreCheck
+// (complete_clinic_combo).
 // PreCheck itself was split into purchasable tiers — precheck_basic/precheck_advanced
 // (2026-08-01), joined by the entry tier precheck_start (2026-09-03). The legacy bare
 // "precheck" id is kept here too since brain-api still resolves it server-side (existing
@@ -1096,6 +1097,7 @@ export type CatalogPlanId =
   | "precheck_basic"
   | "precheck_advanced"
   | "secretaria_basico"
+  | "secretaria_anual"
   | "complete_clinic_combo";
 
 // The formalized add-on keyset (§3.2).

@@ -145,8 +145,8 @@ export function Pricing() {
               <Plan
                 plan={PRICING.combo}
                 cta={
-                  // No self-service checkout for the combo (catalogIds: null):
-                  // it has always gone to the contact form.
+                  // This section has no checkout button for the combo yet: it
+                  // goes to the contact form.
                   <a href="#contato" className="mk-btn mk-btn--secondary mk-btn--block">
                     Falar com um consultor
                   </a>
