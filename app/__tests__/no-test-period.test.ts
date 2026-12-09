@@ -61,6 +61,9 @@ describe("no user-visible text offers or explains a test period", () => {
     ["the explainer step", /Como funciona o período de teste/i],
     ["the restart route", /\/app\/reativar/],
     ["the test-window endpoints", /onboarding\/test-window/],
+    // Variant wordings of the same promise (the phrases above are exact; these catch rewrites).
+    ["any 'free' or 'no charge' test promise", /gr[aá]tis|sem cobran[cç]a|sem custo/i],
+    ["any 'N days of test' promise", /dias de teste|experimente \d+ dias|\d+ dias (gr[aá]tis|de teste|sem)/i],
   ];
 
   it.each(FORBIDDEN)("%s appears nowhere in app/, components/ or lib/", (_name, pattern) => {

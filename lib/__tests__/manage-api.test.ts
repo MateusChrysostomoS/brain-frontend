@@ -809,7 +809,7 @@ describe("getSecretariaHubToken", () => {
 // ---------------------------------------------------------------------------
 
 describe("getCheckoutConfig", () => {
-  it("resolves trial_period_days + addons, unauthenticated", async () => {
+  it("resolves the add-ons list only, unauthenticated (the legacy trial field is not surfaced)", async () => {
     fetchMock.mockResolvedValueOnce(
       mockResponse(200, {
         trial_period_days: 30,
@@ -823,7 +823,6 @@ describe("getCheckoutConfig", () => {
     const result = await api.getCheckoutConfig();
 
     expect(result).toEqual({
-      trial_period_days: 30,
       addons: [
         { id: "analytics_bi_advanced", available: true },
         { id: "pix_deposit", available: false },
@@ -839,7 +838,7 @@ describe("getCheckoutConfig", () => {
 
     const result = await api.getCheckoutConfig();
 
-    expect(result).toEqual({ trial_period_days: 30, addons: [] });
+    expect(result).toEqual({ addons: [] });
   });
 
   it("malformed addon entries are dropped, valid ones kept", async () => {
@@ -859,7 +858,6 @@ describe("getCheckoutConfig", () => {
     const result = await api.getCheckoutConfig();
 
     expect(result).toEqual({
-      trial_period_days: 30,
       addons: [{ id: "pix_deposit", available: true }],
     });
   });
@@ -876,12 +874,19 @@ describe("getCheckoutConfig", () => {
     await expect(api.getCheckoutConfig()).resolves.toBeNull();
   });
 
-  it("malformed trial_period_days resolves null even when addons is well-formed", async () => {
+  it.each([
+    ["absent", {}],
+    ["null", { trial_period_days: null }],
+    ["non-numeric", { trial_period_days: "75" }],
+    ["zero", { trial_period_days: 0 }],
+  ])("a %s legacy trial_period_days never fails the call (the add-ons survive)", async (_label, extra) => {
     fetchMock.mockResolvedValueOnce(
-      mockResponse(200, { trial_period_days: null, addons: [{ id: "pix_deposit", available: true }] }),
+      mockResponse(200, { ...extra, addons: [{ id: "analytics_bi_advanced", available: true }] }),
     );
 
-    await expect(api.getCheckoutConfig()).resolves.toBeNull();
+    await expect(api.getCheckoutConfig()).resolves.toEqual({
+      addons: [{ id: "analytics_bi_advanced", available: true }],
+    });
   });
 });
 

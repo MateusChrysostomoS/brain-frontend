@@ -839,16 +839,15 @@ export async function submitLaunchWaitlist(
 // /cadastro add-ons step (AddonsStep). Per-add-on availability lives ONLY on
 // brain-api; this is the single place the frontend learns it, so the add-ons
 // list can never hardcode a value that drifts from what's really live.
-// `trial_period_days` is still part of the backend's response (and of the shape
-// validated below) but nothing in the frontend reads it: no plan has a test
-// period (owner decision 2026-12-09), and the funnel neither offers nor
-// explains one. `addons` is optional — treat an absent/empty list as "nothing
-// offerable yet", never as an error.
+// The backend's answer still carries a `trial_period_days` field, but the
+// frontend neither reads nor requires it: no plan has a test period (owner
+// decision 2026-12-09), and the funnel neither offers nor explains one. Only a
+// failed fetch is a failure here; an absent/empty `addons` list means "nothing
+// offerable yet", never an error.
 export type CheckoutConfigAddon = { id: string; available: boolean };
 
 export type CheckoutConfig = {
-  trial_period_days: number;
-  addons?: CheckoutConfigAddon[];
+  addons: CheckoutConfigAddon[];
 };
 
 function isCheckoutConfigAddon(value: unknown): value is CheckoutConfigAddon {
@@ -857,24 +856,15 @@ function isCheckoutConfigAddon(value: unknown): value is CheckoutConfigAddon {
   return typeof v.id === "string" && typeof v.available === "boolean";
 }
 
-// Resolves the full checkout config, or null on ANY failure (network error,
-// non-200 status, or a malformed/missing trial_period_days field). Never
-// throws — callers render/skip defensively instead of breaking the funnel.
-// Malformed entries inside `addons` are dropped rather than failing the whole
-// call — same defensive spirit as coerceAddons/coerceLimits above.
+// Resolves the checkout config, or null on a failed fetch (network error or
+// non-200 status). Never throws — callers render/skip defensively instead of
+// breaking the funnel. Malformed entries inside `addons` are dropped rather than
+// failing the whole call — same defensive spirit as coerceAddons/coerceLimits
+// above. The legacy `trial_period_days` field is ignored whatever its value.
 export async function getCheckoutConfig(): Promise<CheckoutConfig | null> {
   try {
-    const data = await manageFetch<{ trial_period_days?: unknown; addons?: unknown }>(
-      "/public/checkout-config",
-    );
-    if (
-      typeof data.trial_period_days !== "number" ||
-      !Number.isFinite(data.trial_period_days)
-    ) {
-      return null;
-    }
+    const data = await manageFetch<{ addons?: unknown }>("/public/checkout-config");
     return {
-      trial_period_days: data.trial_period_days,
       addons: Array.isArray(data.addons) ? data.addons.filter(isCheckoutConfigAddon) : [],
     };
   } catch {

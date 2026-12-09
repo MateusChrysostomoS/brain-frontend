@@ -36,9 +36,10 @@ deste repo tudo o que oferecia, prometia ou explicava um período de teste (os p
 - **Quem decide é o servidor, pelo valor de ambiente `STRIPE_TRIAL_PERIOD_DAYS`** (padrão no código: 0; o dono ajusta à mão em produção,
   e nós nunca lemos esse valor). **Ele precisa estar em 0 ou ausente**, senão os compradores continuariam ganhando um teste em silêncio,
   agora sem nenhum aviso na tela. O front continua lendo `GET /public/checkout-config` só para a disponibilidade dos add-ons; o campo
-  `trial_period_days` da resposta segue sendo exigido no formato (contrato do servidor intocado), mas nada o usa.
+  `trial_period_days` da resposta é ignorado (nada o exige nem o usa; o servidor segue mandando, contrato intocado), então a etapa de
+  add-ons não some em silêncio se o servidor deixar de enviá-lo.
 - **brain-api/secretarIA:** o e-mail e os endpoints de "reiniciar o teste" ficam sem efeito com o valor em 0 (não foram tocados aqui).
-  Links de e-mails já enviados para `/app/reativar` passam a dar página não encontrada; só pode acontecer para quem já estava em teste.
+  Links de e-mails já enviados para `/app/reativar` passam a cair na página inicial (o servidor web devolve a página inicial para rota desconhecida); só pode acontecer para quem já estava em teste.
 - **O que o dono precisa saber:** sem janela de teste, quem compra a secretarIA é **cobrado na hora**, mesmo que a Meta ainda não tenha
   aprovado o número de WhatsApp da clínica.
 
