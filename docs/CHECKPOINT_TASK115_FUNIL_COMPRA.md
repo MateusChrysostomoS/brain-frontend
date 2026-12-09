@@ -11,6 +11,37 @@ secretarIA aparecem com preço, mas na landing o botão "Falar com a equipe" lev
 Branch da virada: `task/TASK-115-launch-flip`; o SHA do commit dela está registrado em
 `C:\TECH\BRAIN\tasks\TASK-115\results\plan4-implementer.md` (não é escrito aqui: não dá para saber antes do commit e mudaria esta branch).
 
+## Decisão do dono de 2026-12-09: nenhum plano tem período de teste
+
+"Hoje nenhum plano terá período de teste, tire isso e se houver alguma propaganda disso nos sites, tire também." Foi retirado
+deste repo tudo o que oferecia, prometia ou explicava um período de teste (os pedidos antigos R2, R8, R10 e R15 abaixo ficam
+**superados**, porque os avisos que eles moldavam não existem mais):
+
+- **Saíram:** o aviso "Sem cobrança agora…" (`CheckoutTrialNotice`) no cartão de plano e no resumo do cadastro; a etapa do cadastro que
+  explicava o período de teste (`TestWindowExplainerStep`, passo `test_window`); a linha "Sem período de teste…" de `/app/planos`
+  (`NO_TRIAL_NOTE`/`noTrialNote`); a rota `/app/reativar` (reiniciar o teste) e o link "Consultar o período de teste de ativação" em
+  `/app/billing`; e as chamadas do cliente que só serviam a isso (`getCheckoutTrialDays`, `getTestWindow`, `restartTestWindow`).
+  Também saiu o conceito de "público" do cartão (`checkoutAudience`/`showsTrialNotice`); a leitura de plano no cartão agora só pergunta
+  `isClinicBuyer` (sessão de clínica que não é admin).
+- **Fluxo do cadastro agora:** secretarIA Mensal/Anual passam por `addons` e vão direto ao `summary`; o combo vai do questionário ao
+  `summary`; PreCheck continua `contact` -> `summary`. A barra de progresso (`stepProgress` e `PROGRESS_LABEL`, em `lib/steps.ts`)
+  tem 9 posições e enche ao chegar no resumo. O resumo de uma seleção com secretarIA continua mostrando "+ R$ 5 por consulta marcada
+  pela secretarIA" (R11).
+- **Ficou, só para exibir (e bloquear com segurança) assinaturas que já estejam em `trialing`:** o rótulo "Período de teste" do selo de
+  status (`lib/billing-copy.ts`), a mensagem "Disponível quando o período de teste terminar." e `LIVE_SUBSCRIPTION_STATUSES`
+  (`lib/add-product.ts`), a cor do status na lista de clínicas do admin e os tipos de status/entitlement em `lib/manage-api.ts`.
+  "Gratuito" (o plano grátis) e a frase "é gratuito" do guia de criação de Página do Facebook não tratam de período de teste e ficaram.
+- **Guarda de fonte:** `app/__tests__/no-test-period.test.ts` falha se esses arquivos voltarem ou se qualquer texto de `app/`,
+  `components/` ou `lib/` voltar a oferecer o teste (as únicas menções permitidas de "período de teste" são as duas de exibição acima).
+- **Quem decide é o servidor, pelo valor de ambiente `STRIPE_TRIAL_PERIOD_DAYS`** (padrão no código: 0; o dono ajusta à mão em produção,
+  e nós nunca lemos esse valor). **Ele precisa estar em 0 ou ausente**, senão os compradores continuariam ganhando um teste em silêncio,
+  agora sem nenhum aviso na tela. O front continua lendo `GET /public/checkout-config` só para a disponibilidade dos add-ons; o campo
+  `trial_period_days` da resposta segue sendo exigido no formato (contrato do servidor intocado), mas nada o usa.
+- **brain-api/secretarIA:** o e-mail e os endpoints de "reiniciar o teste" ficam sem efeito com o valor em 0 (não foram tocados aqui).
+  Links de e-mails já enviados para `/app/reativar` passam a dar página não encontrada; só pode acontecer para quem já estava em teste.
+- **O que o dono precisa saber:** sem janela de teste, quem compra a secretarIA é **cobrado na hora**, mesmo que a Meta ainda não tenha
+  aprovado o número de WhatsApp da clínica.
+
 ## O que entrou aqui (âncoras por nome, não por linha)
 
 1. **Planos e preços exibidos.** `PRICING.secretaria` (secretarIA Mensal, R$ 149,99/mês), `PRICING.secretariaAnual` (R$ 1.498,89/ano) e
@@ -39,12 +70,12 @@ Branch da virada: `task/TASK-115-launch-flip`; o SHA do commit dela está regist
    conta pessoal, depois o cookie de renovação); `offerAction` decide o que cada cartão pode fazer (gated, atual, checkout, add-product,
    bloqueado, falar com a equipe). Página e cartões em `app/(site)/app/planos/{page.tsx,offers.ts,planos.css}`. Em `lib/add-product.ts`:
    `LIVE_SUBSCRIPTION_STATUSES`, `isPlanSwitchOnly`, `SWITCH_PLAN_MESSAGE` e a regra nova de `decideCta` (assinatura viva nunca vai para um
-   segundo checkout; anual e combo só pela equipe; clínica com plano anual vivo, em qualquer status vivo, não recebe add-product). Cartão
-   comprável que inclui a secretarIA mostra `NO_TRIAL_NOTE` ("Sem período de teste…", `noTrialNote`, R15). `PlanCheckoutCta` ganhou
-   `checkoutAudience`/`showsTrialNotice` (R2) e `checkoutErrorMessage` trata 403 `billing_role_required`.
+   segundo checkout; anual e combo só pela equipe; clínica com plano anual vivo, em qualquer status vivo, não recebe add-product).
+   `checkoutErrorMessage` (`lib/checkout-cta.ts`) trata 403 `billing_role_required`. (A linha "Sem período de teste…" e o conceito de
+   público do cartão, que existiam aqui, saíram em 2026-12-09, ver a decisão do dono acima.)
 6. **Cadastro genérico da Brain.** `ContactStep` sem texto de privacidade e com rótulos genéricos; `nextStepId` saiu de `CadastroWizard.tsx` para
-   `app/(site)/cadastro/lib/steps.ts` (secretarIA Mensal/Anual passam por `addons`, o combo vai direto ao explicador do período de teste);
-   `PlanStep`, `SummaryStep`, `TestWindowExplainerStep` e `CheckoutTrialNotice` com texto de ciclo "de cobrança" e a linha "+ R$ 5" (R3, R8, R10, R11).
+   `app/(site)/cadastro/lib/steps.ts` (secretarIA Mensal/Anual passam por `addons` e vão ao resumo, o combo vai direto ao resumo);
+   `PlanStep` e `SummaryStep` com texto de ciclo "de cobrança" e a linha "+ R$ 5" (R3, R11).
 7. **Privacidade só depois de assinar.** `app/(site)/cadastro/lib/consent.ts`: `PRIVACY_VERSION` (`"2026-12-07"`), `privacyPolicyHref` (monta o link da
    política só a partir do endereço configurado do Portal, `/privacidade/`) e `acceptThenEnter` (espera no máximo 5 s a gravação e **entra de
    qualquer jeito**, R9). Em `app/(site)/checkout/sucesso/page.tsx` a visão `ready-privacy` mostra o link (`rel="noopener noreferrer"`) e o botão
@@ -57,8 +88,8 @@ Branch da virada: `task/TASK-115-launch-flip`; o SHA do commit dela está regist
 
 Testes novos ou ampliados (vitest em node, sem jsdom): `lib/__tests__/offer-routing.test.ts`, `plans-page.test.ts`, `plans-access.test.ts`,
 `inbound-leads.test.ts`, `inbound-leads-view.test.ts`, `add-product.test.ts`, `checkout-cta.test.ts`, `plan-checkout-cta.test.ts`,
-`manage-api.test.ts`; `app/__tests__/assinar-routes.test.ts` (guarda de fonte do funil), `checkout-sucesso.test.ts`, `pricing-section.test.ts`,
-`launch-gate.test.ts`; `app/(site)/assinar/__tests__/view.test.ts`; `app/(site)/cadastro/lib/__tests__/{steps,consent,plans,plan-step,summary-step}.test.ts`.
+`manage-api.test.ts`; `app/__tests__/assinar-routes.test.ts` (guarda de fonte do funil), `no-test-period.test.ts` (guarda de fonte: nada oferece
+período de teste), `checkout-sucesso.test.ts`, `pricing-section.test.ts`, `launch-gate.test.ts`; `app/(site)/assinar/__tests__/view.test.ts`; `app/(site)/cadastro/lib/__tests__/{steps,consent,plans,plan-step,summary-step}.test.ts`.
 
 ## Contratos do servidor de que depende
 
@@ -74,7 +105,8 @@ Este repo só consome; nada aqui define preço ou etapa de lead.
 **brain-api, Plano 2 (cobrança):**
 - Ids de catálogo `secretaria_anual` (novo) e `secretaria_basico`/`complete_clinic_combo` reprecificados; o front só envia ids de uma lista permitida.
 - O plano anual cria a assinatura no servidor, em modo de cobrança flexível (intervalos mistos: anual fixo + consulta marcada mensal), depois de um
-  Checkout de salvar cartão; o front chama o **mesmo** endpoint de checkout. O Checkout de assinatura do logado não aplica período de teste (base de R2).
+  Checkout de salvar cartão; o front chama o **mesmo** endpoint de checkout. O Checkout de assinatura do logado não aplica período de teste; desde a decisão de 2026-12-09 nenhum checkout aplica, desde que
+  `STRIPE_TRIAL_PERIOD_DAYS` esteja em 0 ou ausente no servidor.
 - Add-product da secretarIA em assinatura viva do PreCheck anexa o preço mensal e o de consulta marcada e cobra o proporcional na hora (a tela diz isso
   antes de confirmar: `describeCharge`, R1).
 
@@ -96,20 +128,20 @@ O nginx já serve as duas rotas novas (`try_files $uri $uri.html $uri/`); nenhum
 | # | Decisão | Custo se estiver errada |
 |---|---|---|
 | R1 | `describeCharge` (`lib/add-product.ts`): a linha da secretarIA passa a dizer R$ 5 por consulta marcada, na mesma fatura (a antiga falava de cobrança por paciente/profissional/lembrete); teste atualizado | uma linha de texto |
-| R2 | `PlanCheckoutCta` não mostra `CheckoutTrialNotice` quando uma sessão de clínica compra para a própria clínica (o checkout do logado não tem teste grátis); visitante e "nova clínica" mantêm o aviso | uma divulgação escondida do logado, fácil de restaurar |
+| R2 | ~~`PlanCheckoutCta` não mostra `CheckoutTrialNotice` quando uma sessão de clínica compra para a própria clínica~~ **SUPERADO 2026-12-09:** o aviso saiu para todos | — |
 | R3 | `PlanStep.tsx` (escolha mensal/anual no cadastro) ganha texto correto da secretarIA, a linha "+ R$ 5" e a nota do desconto anual | edição de texto |
 | R4 | `/assinar` trata conta pessoal viva (`ensurePersonalAccount`) como logada e manda para `/app/planos`: quem tem várias clínicas e nenhuma escolhida também já está logado | uma requisição a mais; duas linhas a remover |
 | R5 | Ordem de `readPlansBoot`: sessão de clínica em memória, depois conta pessoal (pergunta qual clínica), depois o cookie de renovação; sessão sem clínica e sem conta pessoal vira `no-clinic`, não `/login` | reordenar poucas linhas |
 | R6 | Clínica com plano **anual** vivo recebe "fale com a equipe" para qualquer add-product (misturar intervalos fica fora, SPEC 2) | uma clínica anual precisa falar com a equipe para somar o PreCheck |
 | R7 | Falha ao consultar a conta pessoal em `readPlansBoot` não é engolida (conflitaria com "nunca cair numa clínica em silêncio") | uma tela de tentar de novo num soluço de rede |
-| R8 | `CheckoutTrialNotice` diz "o ciclo de cobrança começa", não "o ciclo mensal" (falso para o anual) | duas palavras |
+| R8 | ~~`CheckoutTrialNotice` diz "o ciclo de cobrança começa", não "o ciclo mensal"~~ **SUPERADO 2026-12-09:** o aviso não existe mais | — |
 | R9 | `acceptThenEnter` espera no máximo 5 s e entra de qualquer jeito (SPEC 6.3: "uma falha nunca deixa o cliente que pagou de fora" vale também para chamada pendurada) | uma aceitação não gravada numa rede muito lenta |
-| R10 | O explicador do período de teste também diz "ciclo de cobrança" (o comprador anual passa por ele) | uma frase |
+| R10 | ~~O explicador do período de teste também diz "ciclo de cobrança"~~ **SUPERADO 2026-12-09:** a etapa do explicador saiu do cadastro | — |
 | R11 | O resumo do cadastro mostra "+ R$ 5 por consulta marcada" para qualquer seleção com secretarIA (o comprador do combo não via isso dentro do cadastro) | remover uma linha |
 | R12 | Ações do lead dizem "Marcar como convertido" (não "Converter em tenant", que sugeriria que uma clínica é criada) | um rótulo |
 | R13 | Id de add-on no cartão do lead mostra o nome do add-on, não "Plano contratado" | um rótulo |
 | R14 | Excluir lead diz a verdade (SPEC 10.6): sai só a linha do lead; conta e clínica da pessoa continuam e são apagadas à parte. O botão continua "Excluir (LGPD)" | uma frase |
-| R15 | `/app/planos` mostra uma linha honesta nos cartões compráveis com secretarIA: compra de quem já tem conta não tem período de teste, a cobrança começa ao confirmar (o checkout do logado não tem teste, Plano 2). Aviso da landing intacto | remover uma linha |
+| R15 | ~~`/app/planos` mostra uma linha honesta nos cartões compráveis com secretarIA: sem período de teste~~ **SUPERADO 2026-12-09:** sem teste em lugar nenhum, não há o que contrastar; a linha saiu | — |
 | R16 | `/assinar` pergunta a conta pessoal **antes** do cookie de clínica, então um cookie antigo nunca escolhe a clínica em silêncio em `/app/planos`; teste do caminho combinado. Sem controle "Trocar de clínica" agora (tela nova, fora do plano) | quem tem várias clínicas poderia comprar para a clínica mostrada ("Clínica: X") sem poder trocar naquela página |
 | R17 | Etapa `subscribed` do lead diz "Assinou" (assinatura por cupom de cortesia também conta; "(teste grátis)" podia ser falso) | um rótulo |
 
@@ -142,15 +174,15 @@ O nginx já serve as duas rotas novas (`try_files $uri $uri.html $uri/`); nenhum
 
 1. **`STAFF_ACCOUNT_CREDENTIALS_ENABLED` precisa estar ligado em produção** (flag do brain-api; no código o padrão é ligado, mas não dá para conferir o ambiente daqui). Sem
    isso quem tem várias clínicas não consegue entrar para comprar.
-2. **Texto do teste grátis.** O aviso (`CheckoutTrialNotice`) e a página do Stripe ainda apresentam o teste como espera pela aprovação do WhatsApp; confirmar que isso continua
-   verdadeiro para como a secretarIA passa a ser vendida (decisão D7: manter o período de teste existente).
+2. ~~**Texto do teste grátis.**~~ **FECHADO 2026-12-09:** nenhum plano tem período de teste e nada o anuncia mais. **Ação do dono:** conferir que
+   `STRIPE_TRIAL_PERIOD_DAYS` está em 0 ou ausente em produção (nunca lemos esse valor daqui), e que a página do Stripe não mostra texto de teste.
 3. **A confirmação de privacidade é pedida só na tela de pagamento concluído** (decisão do dono). Quem fechar a aba ali fica sem aceite gravado.
 4. **Plano anual com o add-on de analytics** precisa ser provado no sandbox do Stripe: a compra de teste deve incluir secretarIA Anual **com** o add-on. No cliente funciona; o
    Plano 2 cria essa assinatura em modo flexível (intervalos mistos) e depende de ser liberado antes deste repo.
 5. **A tela admin Cadastros não está provada em navegador** até as rotas `/admin/inbound-leads` existirem no brain-api (no momento desta escrita o worktree do brain-api tinha o registro do
    lead, a aceitação de privacidade e o webhook, mas ainda não essas rotas).
-6. **(h) Cliente que já tem conta e compra a secretarIA em `/app/planos` também deveria ganhar a janela de teste do WhatsApp?** Hoje paga na hora, e a página agora diz
-   isso ("Sem período de teste…", R15). A landing promete "Sem cobrança agora" só para conta nova.
+6. ~~**(h) Cliente que já tem conta e compra a secretarIA em `/app/planos` também deveria ganhar a janela de teste do WhatsApp?**~~ **FECHADO 2026-12-09:**
+   ninguém ganha janela de teste. Consequência a conhecer: quem compra a secretarIA é cobrado na hora, mesmo antes de a Meta aprovar o número.
 7. **(i) O add-on de analytics tem dois nomes no código:** "Dashboard Avançado" (cadastro e admin) e "Relatórios detalhados da clínica" (`/app/billing`). Escolher um.
 8. **(j) Excluir um lead remove só a linha do lead,** não os dados da conta da pessoa (SPEC 10.6). Apagar a conta/clínica por LGPD é um passo à parte (R14).
 
@@ -161,6 +193,17 @@ O nginx já serve as duas rotas novas (`try_files $uri $uri.html $uri/`); nenhum
 - `npm run build` (sem `NEXT_PUBLIC_*`): "Compiled successfully", 33 páginas estáticas; `out\assinar\index.html` e `out\app\planos\index.html` existem; a string
   `Program Files` aparece em **0** dos 111 arquivos de `out\_next\static` (e em nenhum HTML/TXT de `out`).
 - `npm run lint` não é rodado (ESLint não instalado; trava em prompt interativo).
+
+Depois da retirada do período de teste (2026-12-09), também a partir de `C:\TECH\...`:
+
+- `npm test`: **40 arquivos / 545 testes**, todos passando (saíram os testes do aviso, do explicador, da linha de `/app/planos` e das chamadas do
+  teste; entrou `no-test-period.test.ts`, mais os testes de `isClinicBuyer` e da barra de progresso).
+- `.\node_modules\.bin\tsc.cmd --noEmit`: exit 0. `npm run build` (sem `NEXT_PUBLIC_*`): "Compiled successfully", **32** páginas estáticas
+  (a rota `/app/reativar` não existe mais em `out\`).
+- Busca em `out\` (HTML, TXT e JS; o JS guarda acentos como `\xNN`, então as duas formas foram buscadas): "Sem cobrança agora", "teste de ativação",
+  "teste de conexão", "WhatsApp Coexistence", "reativar", "Reiniciar" e "test-window" aparecem **0** vezes. "período de teste" aparece **4** vezes, todas de
+  exibição de assinatura já em `trialing`: o rótulo "Período de teste" do selo de status (2, módulo `billing-copy` empacotado em dois blocos) e a mensagem
+  "Disponível quando o período de teste terminar." (2, módulo `add-product` empacotado em dois blocos).
 
 ## Pendências / não provado
 

@@ -1,5 +1,7 @@
 # CHECKPOINT — Launch waitlist (pre-launch buy gate, frontend half)
 
+> **Update 2026-12-09 (TASK-115):** the test period was removed from the funnel. `/app/reativar`, `CheckoutTrialNotice` and the `test_window` wizard step named below no longer exist; read those mentions as history. See `CHECKPOINT_TASK115_FUNIL_COMPRA.md`.
+
 Status: **BUILT + tested + verified in the browser (2026-08-01)**, UNCOMMITTED, not deployed.
 **Amended 2026-08-02: the gate is now SCOPED TO secretarIA, not global — see "Scoping"
 below.** PreCheck (Basic and Advanced) checks out normally; only secretarIA-bearing
