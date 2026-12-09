@@ -248,6 +248,25 @@
   color: var(--al-green-ink, #27704a);
 }
 
+/* Clinic selector (accounts with two or more clinics). */
+.clinic-switch { display: flex; flex-direction: column; gap: 6px; margin-bottom: 18px; }
+.clinic-switch label { font-size: 13px; font-weight: 600; color: var(--ink-soft); }
+.clinic-switch-row { display: flex; gap: 8px; align-items: center; }
+.clinic-switch select {
+  flex: 1;
+  min-width: 0;
+  max-width: 360px;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.clinic-switch select:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.clinic-no-billing { margin-top: 16px; font-size: 14px; }
+
 @media (max-width: 720px) {
   .billing-actions { flex-direction: column; align-items: flex-start; gap: 16px; }
   .sub-summary-row {
