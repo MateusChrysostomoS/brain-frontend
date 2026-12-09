@@ -11,9 +11,8 @@
 // DB and the visitor is logged in before they answer another question — even if they
 // abandon the wizard or never pay. Steps are pushed onto a history stack on every forward
 // move so "Voltar" always returns to the exact previous step, including the two
-// conditional guided screens. Two more conditional steps sit right before `summary`
-// for secretarIA purchases only — see nextAfterEligibility: `addons` (Task 1a), then
-// `test_window` (the WhatsApp Coexistence connection-test-window explainer).
+// conditional guided screens. Which step follows which lives in ../lib/steps.ts; the
+// WhatsApp/Meta screens are only reachable with WHATSAPP_ENABLED.
 
 import { useMemo, useState } from "react";
 import { WizardShell } from "./WizardShell";
@@ -29,25 +28,9 @@ import { TestWindowExplainerStep } from "./TestWindowExplainerStep";
 import { SummaryStep } from "./SummaryStep";
 import { registerSignup, requestSignupEmailCode, saveSession, ManageApiError } from "@/lib/manage-api";
 import { EMPTY_ANSWERS, SIGNUP_ADDON_IDS, type StepId, type WizardAnswers } from "../lib/types";
-import { isPrecheckPlan, planChoices, type ResolvedPlan } from "../lib/plans";
+import { nextStepId, stepAfterAddons, stepProgress } from "../lib/steps";
+import { planChoices, type ResolvedPlan } from "../lib/plans";
 import { createClinicRoute } from "@/lib/new-clinic";
-
-// Ordinal position per step, used only for the progress bar (0..8). Branches
-// that skip a conditional screen simply jump positions instead of by one —
-// a minor visual jump, not worth a fully dynamic step count.
-const PROGRESS: Record<StepId, number> = {
-  plan: 0,
-  contact: 1,
-  usage: 2,
-  dedicated_number: 3,
-  prior_api: 4,
-  fb_page: 5,
-  page_creation: 6,
-  addons: 7,
-  test_window: 8,
-  summary: 9,
-};
-const LAST_INDEX = 9;
 
 const PROGRESS_LABEL: Record<StepId, string> = {
   plan: "Plano",
@@ -61,47 +44,6 @@ const PROGRESS_LABEL: Record<StepId, string> = {
   test_window: "Período de teste",
   summary: "Revisão",
 };
-
-// The branching transition table (spec §A): Q1 "none" detours through the
-// dedicated-number guide; Q4 "no" detours through the page-creation guide. Both
-// eligibility branches converge on `addons` (Task 1a) before `summary` — but only
-// for a secretarIA purchase; see nextAfterEligibility. `addons` always continues to
-// `test_window` next (the connection-test-window explainer) — reachable only via a
-// secretarIA purchase in the first place, so it never needs its own eligibility check.
-// A PreCheck purchase (isPrecheckPlan) skips the WhatsApp/Meta questionnaire
-// entirely — that flow exists only to gate secretarIA's WhatsApp Coexistence
-// requirement — so `contact` goes straight to `summary` for it.
-function nextStepId(current: StepId, answers: WizardAnswers, plan: ResolvedPlan): StepId {
-  switch (current) {
-    case "plan":
-      return "contact";
-    case "contact":
-      return isPrecheckPlan(plan) ? "summary" : "usage";
-    case "usage":
-      return answers.whatsappUsage === "none" ? "dedicated_number" : "prior_api";
-    case "dedicated_number":
-      return "prior_api";
-    case "prior_api":
-      return "fb_page";
-    case "fb_page":
-      return answers.fbPage === "no" ? "page_creation" : nextAfterEligibility(plan);
-    case "page_creation":
-      return nextAfterEligibility(plan);
-    case "addons":
-      return "test_window";
-    case "test_window":
-    case "summary":
-      return "summary";
-  }
-}
-
-// Shared by both eligibility-question exits (fb_page's "yes*" answers and the
-// page_creation guide's "Entendi, continuar"): a secretarIA purchase gets the
-// add-ons step first; PreCheck has no add-ons to offer today and goes straight to
-// the summary/checkout step.
-function nextAfterEligibility(plan: ResolvedPlan): StepId {
-  return plan.planId === "secretaria_basico" ? "addons" : "summary";
-}
 
 type CadastroWizardProps = {
   plan: ResolvedPlan;
@@ -232,7 +174,7 @@ export function CadastroWizard({
   }
 
   return (
-    <WizardShell progress={PROGRESS[step] / LAST_INDEX} progressLabel={PROGRESS_LABEL[step]}>
+    <WizardShell progress={stepProgress(step)} progressLabel={PROGRESS_LABEL[step]}>
       {step === "plan" && (
         <PlanStep
           choices={choices}
@@ -294,7 +236,7 @@ export function CadastroWizard({
           selected={answers.selectedAddonIds}
           onSelectedChange={(ids) => setAnswers((a) => ({ ...a, selectedAddonIds: ids }))}
           onNext={goNext}
-          onSkip={() => setStep("test_window")}
+          onSkip={() => setStep(stepAfterAddons())}
           onBack={goBack}
         />
       )}

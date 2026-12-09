@@ -10,6 +10,7 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { StepHeading, StepActions } from "./WizardShell";
+import { WHATSAPP_ENABLED } from "@/lib/whatsapp-flag";
 import { passwordError } from "../lib/password";
 import type { ContactFields } from "../lib/types";
 
@@ -176,7 +177,7 @@ export function ContactStep({
         )}
 
         <label className="field-l">
-          <span>WhatsApp da clínica</span>
+          <span>{WHATSAPP_ENABLED ? "WhatsApp da clínica" : "Telefone para contato"}</span>
           <input
             className="input"
             type="tel"

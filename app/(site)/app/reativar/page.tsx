@@ -9,12 +9,14 @@
 // usePortalGuard (mirrors ../onboarding/page.tsx's guard+shell pattern exactly).
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { BrandGlyph } from "../../_components/BrandGlyph";
 import { BrandIcon } from "../../_components/BrandIcon";
 import { ThemeToggle } from "../../_components/ThemeToggle";
 import { clearSession, isSessionExpired, usePortalGuard } from "../../_components/usePortalGuard";
 import { getTestWindow, logout, type TestWindow } from "@/lib/manage-api";
+import { WHATSAPP_ENABLED } from "@/lib/whatsapp-flag";
 import { RestartButton } from "./_components/RestartButton";
 import "../dashboard-shell.css";
 import "./reativar.css";
@@ -39,7 +41,25 @@ function isConnected(data: TestWindow): boolean {
   return data.onboarding_state === "conectado" || data.onboarding_state === "ativo";
 }
 
+// The test window is the wait for Meta to approve the clinic's WhatsApp, so with
+// WhatsApp off the route sends the visitor to billing and reads/restarts nothing.
 export default function ReativarPage() {
+  return WHATSAPP_ENABLED ? <ActivationTestWindow /> : <BackToBilling />;
+}
+
+function BackToBilling() {
+  const router = useRouter();
+  useEffect(() => {
+    router.replace("/app/billing");
+  }, [router]);
+  return (
+    <main className="dash-main">
+      <Link href="/app/billing">Voltar à assinatura</Link>
+    </main>
+  );
+}
+
+function ActivationTestWindow() {
   // legacy values accepted during the role-taxonomy transition
   const { session, ready } = usePortalGuard(["doctor", "manager", "secretary", "tenant_owner", "tenant_staff"]);
 

@@ -9,6 +9,7 @@ import {
   checkoutPersonalClinic, createPersonalClinic, ensurePersonalAccount, getPersonalClinic,
   ManageApiError, type PersonalAccount, type PersonalClinic,
 } from "@/lib/manage-api";
+import { WHATSAPP_ENABLED } from "@/lib/whatsapp-flag";
 import { clearClinicDestination, newClinicDestination, rememberClinicDestination } from "@/lib/new-clinic";
 import { resolvePlan, isPrecheckPlan } from "../../(site)/cadastro/lib/plans";
 import { isPurchaseGated } from "../../(site)/_lib/launch";
@@ -101,7 +102,7 @@ function CreateClinic() {
       const result = await createPersonalClinic({
         operation_id: operation.current, clinic_name: name.trim(), whatsapp_phone: phone.trim(),
         catalog_ids: plan.catalogIds,
-        ...(!isPrecheckPlan(plan) ? { intake: { whatsapp_usage: usage, prior_api: prior, fb_page: facebook } } : {}),
+        ...(WHATSAPP_ENABLED && !isPrecheckPlan(plan) ? { intake: { whatsapp_usage: usage, prior_api: prior, fb_page: facebook } } : {}),
         ...(params.get("precheck_template_slug") ? { precheck_template_slug: params.get("precheck_template_slug")! } : {}),
       });
       setClinic(result);
@@ -135,8 +136,8 @@ function CreateClinic() {
     </> : !plan || isPurchaseGated(plan.catalogIds) ? <><p>Escolha um plano disponível para sua nova clínica.</p><Link href="/?intencao=nova-clinica#planos">Ver planos</Link></> : <form className="login-form" onSubmit={create}>
       <p>Conta: {account.email}</p><p>Plano: {plan.label}</p>
       <div className="field"><label htmlFor="clinic-name">Nome da nova clínica</label><input id="clinic-name" required maxLength={255} value={name} onChange={e => setName(e.target.value)} /></div>
-      <div className="field"><label htmlFor="clinic-phone">WhatsApp da nova clínica</label><input id="clinic-phone" type="tel" required maxLength={32} value={phone} onChange={e => setPhone(e.target.value)} /></div>
-      {!isPrecheckPlan(plan) && <>
+      <div className="field"><label htmlFor="clinic-phone">{WHATSAPP_ENABLED ? "WhatsApp da nova clínica" : "Telefone para contato"}</label><input id="clinic-phone" type="tel" required maxLength={32} value={phone} onChange={e => setPhone(e.target.value)} /></div>
+      {WHATSAPP_ENABLED && !isPrecheckPlan(plan) && <>
         <div className="field"><label htmlFor="clinic-usage">Uso do WhatsApp Business</label><select id="clinic-usage" value={usage} onChange={e => setUsage(e.target.value)}><option value="none">Ainda não uso</option><option value="business_recent">Comecei há menos de 7 dias</option><option value="business_7d_plus">Uso há pelo menos 7 dias</option></select></div>
         <div className="field"><label htmlFor="clinic-prior">Este número já usou uma API do WhatsApp?</label><select id="clinic-prior" value={prior} onChange={e => setPrior(e.target.value)}><option value="no">Não</option><option value="yes">Sim</option><option value="unknown">Não sei</option></select></div>
         <div className="field"><label htmlFor="clinic-facebook">Página da clínica no Facebook</label><select id="clinic-facebook" value={facebook} onChange={e => setFacebook(e.target.value)}><option value="no">Ainda não tenho</option><option value="yes_admin">Tenho e sou administrador</option><option value="yes_unknown_admin">Tenho, mas não sei quem administra</option></select></div>

@@ -27,6 +27,7 @@ import {
   getSession,
   ManageApiError,
 } from "@/lib/manage-api";
+import { WHATSAPP_ENABLED } from "@/lib/whatsapp-flag";
 import { courtesySuccessRoute } from "@/lib/checkout-cta";
 import { CheckoutTrialNotice } from "../../_components/CheckoutTrialNotice";
 import { isPrecheckPlan, type ResolvedPlan } from "../lib/plans";
@@ -77,6 +78,8 @@ export function SummaryStep({ answers, plan, intentId, onBack }: SummaryStepProp
   // skips straight from contact to summary for it) — hide those review rows and
   // don't attach an intake that was never collected.
   const isPrecheck = isPrecheckPlan(plan);
+  // The intake only exists to set up the secretarIA's WhatsApp connection.
+  const hasIntake = WHATSAPP_ENABLED && !isPrecheck;
 
   async function handleSubmit() {
     if (!intentId) {
@@ -95,7 +98,7 @@ export function SummaryStep({ answers, plan, intentId, onBack }: SummaryStepProp
       // reload now that registration plants a refresh cookie, and the intake
       // attach should survive it too.
       const session = getSession() ?? (await ensureSession());
-      if (!isPrecheck && session && answers.whatsappUsage && answers.priorApi && answers.fbPage) {
+      if (hasIntake && session && answers.whatsappUsage && answers.priorApi && answers.fbPage) {
         try {
           await attachSignupIntake(session, {
             whatsapp_usage: answers.whatsappUsage,
@@ -164,8 +167,11 @@ export function SummaryStep({ answers, plan, intentId, onBack }: SummaryStepProp
         <Row label="Nome" value={answers.contact.name} />
         <Row label="Clínica" value={answers.contact.clinicName} />
         <Row label="E-mail" value={answers.contact.email} />
-        <Row label="WhatsApp" value={answers.contact.whatsappPhone} />
-        {!isPrecheck && (
+        <Row
+          label={WHATSAPP_ENABLED ? "WhatsApp" : "Telefone para contato"}
+          value={answers.contact.whatsappPhone}
+        />
+        {hasIntake && (
           <>
             <Row
               label="Uso do WhatsApp Business App"

@@ -4,6 +4,7 @@
 // the commercial source of truth stays brain-api's catalog (services/catalog.py).
 
 import type { CatalogPlanId } from "@/lib/manage-api";
+import { WHATSAPP_ENABLED } from "@/lib/whatsapp-flag";
 import { PRICING, type PricingPlan } from "../../_lib/pricing";
 import { isPurchaseGated } from "../../_lib/launch";
 
@@ -18,7 +19,9 @@ import { isPurchaseGated } from "../../_lib/launch";
 const PURCHASABLE_PLANS: Record<string, { label: string; tagline: string }> = {
   precheck_start: {
     label: "PreCheck Start",
-    tagline: "Cota mensal de pré-consultas no WhatsApp",
+    tagline: WHATSAPP_ENABLED
+      ? "Cota mensal de pré-consultas no WhatsApp"
+      : "Cota mensal de pré-consultas",
   },
   precheck_basic: {
     label: "PreCheck Basic",
@@ -26,11 +29,15 @@ const PURCHASABLE_PLANS: Record<string, { label: string; tagline: string }> = {
   },
   precheck_advanced: {
     label: "PreCheck Advanced",
-    tagline: "Cota mensal maior de pré-consultas no WhatsApp",
+    tagline: WHATSAPP_ENABLED
+      ? "Cota mensal maior de pré-consultas no WhatsApp"
+      : "Cota mensal maior de pré-consultas",
   },
   secretaria_basico: {
     label: "secretarIA Básico",
-    tagline: "Converse e agende no WhatsApp — pague só pelo que usar",
+    tagline: WHATSAPP_ENABLED
+      ? "Converse e agende no WhatsApp — pague só pelo que usar"
+      : "Converse e agende no chat da clínica — pague só pelo que usar",
   },
 };
 

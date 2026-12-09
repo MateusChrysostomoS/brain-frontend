@@ -24,12 +24,16 @@
 // getCheckoutTrialDays in lib/manage-api.ts), which is the single source of
 // truth for that number.
 //
+// Renders nothing with WHATSAPP_ENABLED off: the whole disclosure is about the
+// WhatsApp connection test.
+//
 // Renders nothing while loading (no spinner — the copy just appears once
 // resolved) and nothing at all when the backend reports no trial configured
 // (0 days), since in that case the "you pay nothing" promise would be false.
 
 import { useEffect, useState, type CSSProperties } from "react";
 import { catalogRequiresWhatsappCoexistence, getCheckoutTrialDays } from "@/lib/manage-api";
+import { WHATSAPP_ENABLED } from "@/lib/whatsapp-flag";
 
 export type CheckoutTrialNoticeProps = {
   // Every catalog id in this purchase (plan + any add-ons). Decides whether
@@ -66,7 +70,7 @@ const noticeStyle: CSSProperties = {
 export function CheckoutTrialNotice({ catalogIds }: CheckoutTrialNoticeProps) {
   // Whether this purchase even carries the WhatsApp Coexistence promise —
   // computed synchronously from props, no fetch needed to know this part.
-  const applies = catalogRequiresWhatsappCoexistence(catalogIds);
+  const applies = WHATSAPP_ENABLED && catalogRequiresWhatsappCoexistence(catalogIds);
 
   // undefined = still loading (render nothing yet); null = fetch failed
   // (render the number-free fallback copy); number = resolved trial length.

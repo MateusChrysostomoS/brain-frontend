@@ -63,6 +63,7 @@ import {
   type Session,
   type TenantContactEmail,
 } from "@/lib/manage-api";
+import { WHATSAPP_ENABLED } from "@/lib/whatsapp-flag";
 
 // Entitlement status → badge tone.
 const STATUS_TONE: Record<string, BadgeTone> = {
@@ -658,14 +659,22 @@ function TenantDetail({
       <div className="stat-grid" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(260px,1fr))" }}>
         <ProductToggle
           label="PreCheck"
-          description="Anamnese pré-consulta via WhatsApp."
+          description={
+            WHATSAPP_ENABLED
+              ? "Anamnese pré-consulta via WhatsApp."
+              : "Anamnese pré-consulta com o paciente."
+          }
           on={ent.precheck_enabled}
           saving={saving === "precheck"}
           onToggle={() => toggleProduct("precheck")}
         />
         <ProductToggle
           label="secretarIA"
-          description="Secretária de IA / agenda via WhatsApp."
+          description={
+            WHATSAPP_ENABLED
+              ? "Secretária de IA / agenda via WhatsApp."
+              : "Secretária de IA / agenda, pelo chat da clínica."
+          }
           on={ent.secretaria_enabled}
           saving={saving === "secretaria"}
           onToggle={() => toggleProduct("secretaria")}

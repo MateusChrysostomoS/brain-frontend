@@ -22,6 +22,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { PORTAL_LOGIN_HREF } from "@/lib/portal-login";
+import { WHATSAPP_ENABLED } from "@/lib/whatsapp-flag";
 import { BrandIcon } from "./_components/BrandIcon";
 import { ContactForm } from "./_components/ContactForm";
 import { PRICING, PRECHECK_QUOTA } from "./_lib/pricing";
@@ -72,11 +73,15 @@ const FAQ: FaqEntry[] = [
   },
   {
     q: "Funciona pelo WhatsApp?",
-    a: "Ainda não. Hoje o canal é o chat da clínica, no Portal Brain. O WhatsApp está a caminho, e avisamos os clientes quando estiver disponível.",
+    a: WHATSAPP_ENABLED
+      ? "Ainda não. Hoje o canal é o chat da clínica, no Portal Brain. O WhatsApp está a caminho, e avisamos os clientes quando estiver disponível."
+      : "Ainda não: hoje a conversa acontece no chat da clínica, no Portal Brain. WhatsApp em breve.",
   },
   {
     q: "A secretarIA já está disponível?",
-    a: "Sim. Ela já atende pelo chat da clínica, no Portal Brain: o paciente entra na conversa por um link ou QR code. O WhatsApp chega em breve. Para começar, deixe seu contato no formulário abaixo.",
+    a: `Sim. Ela já atende pelo chat da clínica, no Portal Brain: o paciente entra na conversa por um link ou QR code. ${
+      WHATSAPP_ENABLED ? "O WhatsApp chega em breve." : "WhatsApp em breve."
+    } Para começar, deixe seu contato no formulário abaixo.`,
   },
   {
     q: "A IA substitui o médico ou a recepção?",
