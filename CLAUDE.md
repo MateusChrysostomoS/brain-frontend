@@ -22,6 +22,8 @@ Billing Portuguese copy and shared clinic sidebar (Meu Perfil, Cobrança):
 
 TASK-093 (2026-11-24): rotas `/secretaria/cadastro` e `/secretaria/checkout/*` como aliases (reexport) das atuais e `unpaid` = "Pagamento pendente" em Plano e pagamento; LOCAL, sem push/deploy — `docs/CHECKPOINT_pagamento_sem_bloqueio_portal.md`.
 
+WhatsApp da secretarIA escondido por `WHATSAPP_ENABLED` em `lib/whatsapp-flag.ts` (TASK-117, 2026-12-09, nada apagado): `docs/CHECKPOINT_TASK117_ESCONDER_WHATSAPP.md`.
+
 ## Prompts prontos para rodar
 
 Prompts de feature já roteirizados ficam em `TECH/BRAIN/z_prompts/` — convenção
