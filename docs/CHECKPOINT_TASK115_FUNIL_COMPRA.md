@@ -63,8 +63,9 @@ oferece, explica ou pergunta sobre o WhatsApp da secretarIA; a única fórmula q
   do comprador (cadastro, resumo e `/criar-clinica`): é o número para a equipe falar com quem compra, não o canal do produto (a mesma linha
   do rótulo já estava fixada pelo teste `assinar-routes.test.ts`). O nome do campo na API continua `whatsapp_phone`.
 - **Só existirão clínicas de teste da secretarIA, criadas em `/admin/tenants`.** O portão de lançamento (`PRODUCT_LAUNCHED = false`) fica como
-  está e a branch `task/TASK-115-launch-flip` não deve entrar em `main`; se algum dia a secretarIA for vendida de novo, o cadastro dela já
-  não tem pergunta alguma sobre WhatsApp.
+  está. Enquanto só houver clínicas de teste não há por que a branch `task/TASK-115-launch-flip` (a virada para `true`) entrar em `main`:
+  é decisão do dono quando isso mudar (Plano 5, passo 5). Se a secretarIA voltar a ser vendida, o cadastro dela já não tem pergunta
+  alguma sobre WhatsApp.
 - **Guarda de fonte:** `app/__tests__/no-whatsapp-promo.test.ts` falha se as telas voltarem, se qualquer texto de `app/`, `components/` ou `lib/`
   citar "WhatsApp" fora das quatro linhas permitidas (as de "em breve", "WhatsApp para contato", o rótulo do selo da home e a pergunta
   do FAQ), se aparecer "Facebook", "Meta Business", "Coexistence", "número dedicado" ou o endpoint do `intake`, ou se o assistente
