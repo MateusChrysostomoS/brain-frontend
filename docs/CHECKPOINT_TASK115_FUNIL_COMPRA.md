@@ -197,8 +197,9 @@ O nginx já serve as duas rotas novas (`try_files $uri $uri.html $uri/`); nenhum
 
 Depois da retirada do período de teste (2026-12-09), também a partir de `C:\TECH\...`:
 
-- `npm test`: **40 arquivos / 545 testes**, todos passando (saíram os testes do aviso, do explicador, da linha de `/app/planos` e das chamadas do
-  teste; entrou `no-test-period.test.ts`, mais os testes de `isClinicBuyer` e da barra de progresso).
+- `npm test`: **40 arquivos / 550 testes**, todos passando (545 logo após a retirada; +5 depois do ajuste da revisão, que passou a ignorar o campo
+  antigo `trial_period_days` e ampliou o teste-guarda). Saíram os testes do aviso, do explicador, da linha de `/app/planos` e das chamadas do
+  teste; entrou `no-test-period.test.ts`, mais os testes de `isClinicBuyer` e da barra de progresso.
 - `.\node_modules\.bin\tsc.cmd --noEmit`: exit 0. `npm run build` (sem `NEXT_PUBLIC_*`): "Compiled successfully", **32** páginas estáticas
   (a rota `/app/reativar` não existe mais em `out\`).
 - Busca em `out\` (HTML, TXT e JS; o JS guarda acentos como `\xNN`, então as duas formas foram buscadas): "Sem cobrança agora", "teste de ativação",
