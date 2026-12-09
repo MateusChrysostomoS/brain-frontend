@@ -146,10 +146,8 @@ export function planChoices(incoming: ResolvedPlan): PlanChoice[] {
 }
 
 // True for any PreCheck plan variant (precheck_basic, precheck_advanced, and —
-// defensively — the legacy bare "precheck" id). PreCheck has no WhatsApp/Meta
-// eligibility questionnaire to answer: that flow exists only to gate
-// secretarIA's WhatsApp Coexistence requirement, so CadastroWizard and
-// SummaryStep both use this to skip/hide it for a PreCheck purchase.
+// defensively — the legacy bare "precheck" id). PlanStep uses it to pick the
+// PreCheck or the secretarIA heading for the plan choices.
 export function isPrecheckPlan(plan: ResolvedPlan): boolean {
   return plan.planId.startsWith("precheck");
 }

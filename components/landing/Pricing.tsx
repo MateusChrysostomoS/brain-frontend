@@ -62,8 +62,9 @@ const secretariaName = (plan: PricingPlan) => (
 type SecretariaOfferId = "secretaria_basico" | "secretaria_anual" | "complete_clinic_combo";
 
 // Ready in the Portal (owner, 2026-11-06), but the self-service checkout is still
-// gated (it sells the WhatsApp-based setup), so while the gate is on the way in is
-// the team, not a waitlist. Flipping PRODUCT_LAUNCHED restores the checkout button.
+// gated: clinics that use the secretarIA are test clinics, created in the admin
+// (owner, 2026-12-09). So while the gate is on the way in is the team, not a waitlist.
+// Flipping PRODUCT_LAUNCHED restores the checkout button.
 const secretariaCta = (id: SecretariaOfferId, label: string) =>
   isPurchaseGated([id]) ? (
     <a href="#contato" className="mk-btn mk-btn--primary mk-btn--block">

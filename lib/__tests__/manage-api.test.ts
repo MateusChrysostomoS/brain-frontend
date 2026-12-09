@@ -743,35 +743,35 @@ describe("upgradePrecheckPlan", () => {
 });
 
 // ---------------------------------------------------------------------------
-// catalogRequiresWhatsappCoexistence — truth table for "does this purchase carry the
+// catalogIncludesSecretaria — truth table for "does this purchase carry the
 // secretarIA?" (launch gate, signup route, per-appointment charge line)
 // ---------------------------------------------------------------------------
 
-describe("catalogRequiresWhatsappCoexistence", () => {
+describe("catalogIncludesSecretaria", () => {
   it("PreCheck-only catalog -> false (no secretarIA)", () => {
-    expect(api.catalogRequiresWhatsappCoexistence(["precheck"])).toBe(false);
+    expect(api.catalogIncludesSecretaria(["precheck"])).toBe(false);
   });
 
   it("any secretaria_* plan id -> true", () => {
-    expect(api.catalogRequiresWhatsappCoexistence(["secretaria_basico"])).toBe(true);
+    expect(api.catalogIncludesSecretaria(["secretaria_basico"])).toBe(true);
     // Prefix-based (id.startsWith("secretaria")), not a fixed-list lookup — proven with
     // a non-real id so this doesn't silently pass only because "basico" is the one real id.
-    expect(api.catalogRequiresWhatsappCoexistence(["secretaria_anything"])).toBe(true);
+    expect(api.catalogIncludesSecretaria(["secretaria_anything"])).toBe(true);
   });
 
   it("complete_clinic_combo -> true", () => {
-    expect(api.catalogRequiresWhatsappCoexistence(["complete_clinic_combo"])).toBe(true);
+    expect(api.catalogIncludesSecretaria(["complete_clinic_combo"])).toBe(true);
   });
 
   it("mixed list matches if ANY id qualifies", () => {
     expect(
-      api.catalogRequiresWhatsappCoexistence(["precheck", "secretaria_basico"]),
+      api.catalogIncludesSecretaria(["precheck", "secretaria_basico"]),
     ).toBe(true);
   });
 
   it("empty list or unrelated ids -> false", () => {
-    expect(api.catalogRequiresWhatsappCoexistence([])).toBe(false);
-    expect(api.catalogRequiresWhatsappCoexistence(["reactivation_pack"])).toBe(false);
+    expect(api.catalogIncludesSecretaria([])).toBe(false);
+    expect(api.catalogIncludesSecretaria(["reactivation_pack"])).toBe(false);
   });
 });
 
@@ -1026,29 +1026,6 @@ describe("updateSignupIntentCatalog", () => {
       api.updateSignupIntentCatalog("intent-1", ["not-a-real-addon"]),
       422,
     );
-  });
-});
-
-describe("attachSignupIntake", () => {
-  it("posts the intake authenticated to /doctor/onboarding/intake (204)", async () => {
-    const session = makeSession({ token: "tok1" });
-    fetchMock.mockResolvedValueOnce(mockResponse(204, {}));
-
-    await api.attachSignupIntake(session, {
-      whatsapp_usage: "business_recent",
-      prior_api: "no",
-      fb_page: "yes_admin",
-    });
-
-    const call = fetchMock.mock.calls[0];
-    expect(call[0]).toBe("/doctor/onboarding/intake");
-    expect(call[1].method).toBe("POST");
-    expect(call[1].headers.Authorization).toBe("Bearer tok1");
-    expect(JSON.parse(call[1].body)).toEqual({
-      whatsapp_usage: "business_recent",
-      prior_api: "no",
-      fb_page: "yes_admin",
-    });
   });
 });
 

@@ -72,11 +72,11 @@ const FAQ: FaqEntry[] = [
   },
   {
     q: "Funciona pelo WhatsApp?",
-    a: "Ainda não. Hoje o canal é o chat da clínica, no Portal Brain. O WhatsApp está a caminho, e avisamos os clientes quando estiver disponível.",
+    a: "Ainda não: hoje a conversa acontece no chat da clínica, no Portal Brain. WhatsApp em breve.",
   },
   {
     q: "A secretarIA já está disponível?",
-    a: "Sim. Ela já atende pelo chat da clínica, no Portal Brain: o paciente entra na conversa por um link ou QR code. O WhatsApp chega em breve. Para começar, deixe seu contato no formulário abaixo.",
+    a: "Sim. Ela já atende pelo chat da clínica, no Portal Brain: o paciente entra na conversa por um link ou QR code. WhatsApp em breve. Para começar, deixe seu contato no formulário abaixo.",
   },
   {
     q: "A IA substitui o médico ou a recepção?",

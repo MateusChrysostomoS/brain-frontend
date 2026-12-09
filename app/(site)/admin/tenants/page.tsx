@@ -658,14 +658,14 @@ function TenantDetail({
       <div className="stat-grid" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(260px,1fr))" }}>
         <ProductToggle
           label="PreCheck"
-          description="Anamnese pré-consulta via WhatsApp."
+          description="Anamnese pré-consulta com o paciente."
           on={ent.precheck_enabled}
           saving={saving === "precheck"}
           onToggle={() => toggleProduct("precheck")}
         />
         <ProductToggle
           label="secretarIA"
-          description="Secretária de IA / agenda via WhatsApp."
+          description="Secretária de IA / agenda, pelo chat da clínica."
           on={ent.secretaria_enabled}
           saving={saving === "secretaria"}
           onToggle={() => toggleProduct("secretaria")}

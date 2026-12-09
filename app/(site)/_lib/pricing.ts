@@ -131,9 +131,10 @@ export const PRICING: Record<PricingPlanKey, PricingPlan> = {
   },
   secretaria: {
     name: "secretarIA Mensal",
-    // Not "no WhatsApp": the channel today is the clinic's own chat (Portal
-    // Brain); WhatsApp is still pending Meta approval. The /cadastro wizard reads
-    // this name and tagline too (cadastro/lib/plans.ts).
+    // The channel today is the clinic's own chat (Portal Brain). WhatsApp does not work
+    // yet (owner, 2026-12-09), so the tagline and the features never name it; the only
+    // allowed wording is "WhatsApp em breve". The /cadastro wizard reads this name and
+    // tagline too (cadastro/lib/plans.ts).
     tagline: "Secretária virtual da clínica",
     amount: "R$ 149,99",
     unit: "/mês",

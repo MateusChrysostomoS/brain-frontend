@@ -7,7 +7,7 @@
 // checked values in a fixed key order — raw input is never echoed. A plan id is never
 // looked up as an object key (`?plan=constructor` / `__proto__` must not resolve).
 
-import { catalogRequiresWhatsappCoexistence } from "./manage-api";
+import { catalogIncludesSecretaria } from "./manage-api";
 import { safeNextPath } from "./safe-next";
 
 export const OFFER_PLAN_IDS = [
@@ -91,7 +91,7 @@ export function plansPagePath(offer: Offer | null): string {
 export function accountGateRoutes(offer: Offer): { existingAccount: string; newAccount: string } {
   const existingAccount = `/login?${new URLSearchParams({ next: plansPagePath(offer) })}`;
   // TASK-093: a purchase that carries the secretarIA signs up on the secretarIA-labelled route.
-  const base = catalogRequiresWhatsappCoexistence(offer.catalogIds) ? SECRETARIA_SIGNUP_PATH : SIGNUP_PATH;
+  const base = catalogIncludesSecretaria(offer.catalogIds) ? SECRETARIA_SIGNUP_PATH : SIGNUP_PATH;
   const query = offerQuery(offer, { withSlug: true });
   query.set("novo", "1");
   return { existingAccount, newAccount: `${base}?${query}` };

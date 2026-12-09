@@ -23,10 +23,10 @@ deste repo tudo o que oferecia, prometia ou explicava um período de teste (os p
   `/app/billing`; e as chamadas do cliente que só serviam a isso (`getCheckoutTrialDays`, `getTestWindow`, `restartTestWindow`).
   Também saiu o conceito de "público" do cartão (`checkoutAudience`/`showsTrialNotice`); a leitura de plano no cartão agora só pergunta
   `isClinicBuyer` (sessão de clínica que não é admin).
-- **Fluxo do cadastro agora:** secretarIA Mensal/Anual passam por `addons` e vão direto ao `summary`; o combo vai do questionário ao
-  `summary`; PreCheck continua `contact` -> `summary`. A barra de progresso (`stepProgress` e `PROGRESS_LABEL`, em `lib/steps.ts`)
-  tem 9 posições e enche ao chegar no resumo. O resumo de uma seleção com secretarIA continua mostrando "+ R$ 5 por consulta marcada
-  pela secretarIA" (R11).
+- **Fluxo do cadastro agora:** secretarIA Mensal/Anual vão de `contact` a `addons` e ao `summary`; o combo e o PreCheck vão de `contact`
+  direto ao `summary` (ver também a decisão sobre o WhatsApp, logo abaixo). A barra de progresso (`stepProgress` e `PROGRESS_LABEL`,
+  em `lib/steps.ts`) tem 4 posições (`plan`, `contact`, `addons`, `summary`) e enche ao chegar no resumo. O resumo de uma seleção com
+  secretarIA continua mostrando "+ R$ 5 por consulta marcada pela secretarIA" (R11).
 - **Ficou, só para exibir (e bloquear com segurança) assinaturas que já estejam em `trialing`:** o rótulo "Período de teste" do selo de
   status (`lib/billing-copy.ts`), a mensagem "Disponível quando o período de teste terminar." e `LIVE_SUBSCRIPTION_STATUSES`
   (`lib/add-product.ts`), a cor do status na lista de clínicas do admin e os tipos de status/entitlement em `lib/manage-api.ts`.
@@ -40,8 +40,37 @@ deste repo tudo o que oferecia, prometia ou explicava um período de teste (os p
   add-ons não some em silêncio se o servidor deixar de enviá-lo.
 - **brain-api/secretarIA:** o e-mail e os endpoints de "reiniciar o teste" ficam sem efeito com o valor em 0 (não foram tocados aqui).
   Links de e-mails já enviados para `/app/reativar` passam a cair na página inicial (o servidor web devolve a página inicial para rota desconhecida); só pode acontecer para quem já estava em teste.
-- **O que o dono precisa saber:** sem janela de teste, quem compra a secretarIA é **cobrado na hora**, mesmo que a Meta ainda não tenha
-  aprovado o número de WhatsApp da clínica.
+- **O que o dono precisa saber:** sem janela de teste, quem compra a secretarIA é **cobrado na hora**.
+
+## Decisão do dono de 2026-12-09 (2): o WhatsApp da secretarIA não funciona
+
+"WhatsApp da secretarIA está desfuncional, portanto retire qualquer comentário sobre essa funcionalidade, apenas se tiver que WhatsApp
+em breve apenas. Apenas existirá clínicas teste que a partir de brain-frontend/admin/tenants tem como criar." Nenhum texto dos sites
+oferece, explica ou pergunta sobre o WhatsApp da secretarIA; a única fórmula que sobrou é **"WhatsApp em breve"**.
+
+- **Saíram:** as cinco telas do cadastro que só serviam à conexão do WhatsApp (`WhatsappUsageStep`, `DedicatedNumberGuide`, `PriorApiStep`,
+  `FacebookPageStep`, `PageCreationGuide`, mais o `RadioPillGroup` que só elas usavam); no resumo, as três linhas dessas respostas e o
+  envio delas (`attachSignupIntake`, `POST /doctor/onboarding/intake`, que o servidor continua aceitando, só não é mais chamado); em
+  "Criar minha clínica" (`/criar-clinica`), os três campos (uso do WhatsApp Business, API anterior, Página do Facebook) e o `intake`
+  enviado; em `lib/manage-api.ts`, os tipos `SignupIntake*` e todo o bloco do cliente da ativação do WhatsApp (`getDoctorOnboarding`,
+  `postOnboardingAttempt`, `resolveOnboardingBlocker`, `pauseOnboarding` e seus tipos), que nenhuma tela deste repo usava.
+- **Mudaram:** `nextStepId(current, plan)` (sem o parâmetro `answers`; `StepId` agora é `plan | contact | addons | summary`);
+  `catalogRequiresWhatsappCoexistence` virou `catalogIncludesSecretaria` (mesma regra, nome sem WhatsApp); no admin
+  (`/admin/tenants`), as descrições dos produtos não dizem mais "via WhatsApp" (PreCheck: "Anamnese pré-consulta com o paciente."; secretarIA:
+  "Secretária de IA / agenda, pelo chat da clínica."); no FAQ da home, a resposta de "Funciona pelo WhatsApp?" é "…WhatsApp em breve." e a
+  de "A secretarIA já está disponível?" termina em "WhatsApp em breve."
+- **Ficou de propósito:** "WhatsApp em breve" (selo e chip da home, demo da secretarIA, FAQ) e o rótulo **"WhatsApp para contato"** do telefone
+  do comprador (cadastro, resumo e `/criar-clinica`): é o número para a equipe falar com quem compra, não o canal do produto (a mesma linha
+  do rótulo já estava fixada pelo teste `assinar-routes.test.ts`). O nome do campo na API continua `whatsapp_phone`.
+- **Só existirão clínicas de teste da secretarIA, criadas em `/admin/tenants`.** O portão de lançamento (`PRODUCT_LAUNCHED = false`) fica como
+  está e a branch `task/TASK-115-launch-flip` não deve entrar em `main`; se algum dia a secretarIA for vendida de novo, o cadastro dela já
+  não tem pergunta alguma sobre WhatsApp.
+- **Guarda de fonte:** `app/__tests__/no-whatsapp-promo.test.ts` falha se as telas voltarem, se qualquer texto de `app/`, `components/` ou `lib/`
+  citar "WhatsApp" fora das quatro linhas permitidas (as de "em breve", "WhatsApp para contato", o rótulo do selo da home e a pergunta
+  do FAQ), se aparecer "Facebook", "Meta Business", "Coexistence", "número dedicado" ou o endpoint do `intake`, ou se o assistente
+  do cadastro voltar a guardar estado de WhatsApp.
+- **Fora deste repo (não alterado):** as telas internas do `secretarIA-frontend` e do `Brain-Message-Frontend` que ainda falam em WhatsApp
+  (ativação do número, limites de caracteres, confirmações), e os textos legais. A landing do `secretarIA-frontend` já só diz "WhatsApp em breve".
 
 ## O que entrou aqui (âncoras por nome, não por linha)
 
@@ -183,7 +212,7 @@ O nginx já serve as duas rotas novas (`try_files $uri $uri.html $uri/`); nenhum
 5. **A tela admin Cadastros não está provada em navegador** até as rotas `/admin/inbound-leads` existirem no brain-api (no momento desta escrita o worktree do brain-api tinha o registro do
    lead, a aceitação de privacidade e o webhook, mas ainda não essas rotas).
 6. ~~**(h) Cliente que já tem conta e compra a secretarIA em `/app/planos` também deveria ganhar a janela de teste do WhatsApp?**~~ **FECHADO 2026-12-09:**
-   ninguém ganha janela de teste. Consequência a conhecer: quem compra a secretarIA é cobrado na hora, mesmo antes de a Meta aprovar o número.
+   ninguém ganha janela de teste. Consequência a conhecer: quem compra a secretarIA é cobrado na hora.
 7. **(i) O add-on de analytics tem dois nomes no código:** "Dashboard Avançado" (cadastro e admin) e "Relatórios detalhados da clínica" (`/app/billing`). Escolher um.
 8. **(j) Excluir um lead remove só a linha do lead,** não os dados da conta da pessoa (SPEC 10.6). Apagar a conta/clínica por LGPD é um passo à parte (R14).
 
@@ -206,6 +235,15 @@ Depois da retirada do período de teste (2026-12-09), também a partir de `C:\TE
   "teste de conexão", "WhatsApp Coexistence", "reativar", "Reiniciar" e "test-window" aparecem **0** vezes. "período de teste" aparece **4** vezes, todas de
   exibição de assinatura já em `trialing`: o rótulo "Período de teste" do selo de status (2, módulo `billing-copy` empacotado em dois blocos) e a mensagem
   "Disponível quando o período de teste terminar." (2, módulo `add-product` empacotado em dois blocos).
+
+Depois da retirada do WhatsApp da secretarIA (2026-12-09, decisão 2), também a partir de `C:\TECH\...`:
+
+- `npm test`: **41 arquivos / 560 testes**, todos passando (entrou `no-whatsapp-promo.test.ts`; `steps.test.ts` foi reescrito para os 4 passos; saiu o teste
+  de `attachSignupIntake`). `.\node_modules\.bin\tsc.cmd --noEmit`: exit 0. `npm run build` (sem `NEXT_PUBLIC_*`): exit 0, **32** páginas estáticas.
+- Busca em `out\`: "Facebook", "Coexistence", "Meta Business" e "número dedicado" aparecem **0** vezes nos textos (a única ocorrência de "facebook" é a lista de
+  robôs de pré-visualização do próprio Next.js). "WhatsApp" aparece só em: "WhatsApp em breve" (chip da demo e FAQ, na home), o rótulo do selo da home
+  (ao lado da etiqueta "em breve"), a pergunta do FAQ "Funciona pelo WhatsApp?" (resposta termina em "WhatsApp em breve.") e "WhatsApp para contato"
+  (cadastro, resumo e `/criar-clinica`).
 
 ## Pendências / não provado
 

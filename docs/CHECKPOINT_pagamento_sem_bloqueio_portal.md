@@ -22,7 +22,7 @@ Desenho completo: `tasks/TASK-093/DESIGN.md` e `plans/PLANO_1_BRAIN_E_PORTAL.md`
    (`Entitlements.status`) lista `unpaid`.
 
 3. **Links trocados (decisão do dono, 2026-11-25).** Uma compra que inclui a secretarIA (`secretaria*` ou o combo,
-   mesmo teste de `catalogRequiresWhatsappCoexistence`) agora vai para `/secretaria/cadastro` (`anonymousCheckoutRoute`
+   mesmo teste de `catalogIncludesSecretaria`) agora vai para `/secretaria/cadastro` (`anonymousCheckoutRoute`
    em `lib/checkout-cta.ts`) e, depois do cupom de cortesia, para `/secretaria/checkout/sucesso?courtesy=1`
    (`courtesySuccessRoute`, usado em `SummaryStep`). **PreCheck puro continua** em `/cadastro` e `/checkout/sucesso`.
    O visitante vindo do console continua indo para `/login`. Testes em `lib/__tests__/checkout-cta.test.ts`.

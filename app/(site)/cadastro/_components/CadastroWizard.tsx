@@ -10,20 +10,16 @@
 // + inert entitlement + linked intent) and saveSession(), so the lead is captured in the
 // DB and the visitor is logged in before they answer another question — even if they
 // abandon the wizard or never pay. Steps are pushed onto a history stack on every forward
-// move so "Voltar" always returns to the exact previous step, including the two
-// conditional guided screens. For secretarIA monthly/yearly one more step sits right
-// before `summary`: `addons` (Task 1a, not for the combo). There is no test period
-// (owner decision 2026-12-09), so nothing explains one before the summary.
+// move so "Voltar" always returns to the exact previous step. For secretarIA
+// monthly/yearly one more step sits right before `summary`: `addons` (Task 1a, not for
+// the combo). There is no test period (owner decision 2026-12-09), so nothing explains
+// one before the summary, and there are no WhatsApp questions: the secretarIA's WhatsApp
+// does not work yet (same date).
 
 import { useMemo, useState } from "react";
 import { WizardShell } from "./WizardShell";
 import { PlanStep } from "./PlanStep";
 import { ContactStep } from "./ContactStep";
-import { WhatsappUsageStep } from "./WhatsappUsageStep";
-import { DedicatedNumberGuide } from "./DedicatedNumberGuide";
-import { PriorApiStep } from "./PriorApiStep";
-import { FacebookPageStep } from "./FacebookPageStep";
-import { PageCreationGuide } from "./PageCreationGuide";
 import { AddonsStep } from "./AddonsStep";
 import { SummaryStep } from "./SummaryStep";
 import { registerSignup, requestSignupEmailCode, saveSession, ManageApiError } from "@/lib/manage-api";
@@ -75,7 +71,7 @@ export function CadastroWizard({
 
   function goNext() {
     setHistory((h) => [...h, step]);
-    setStep(nextStepId(step, answers, plan));
+    setStep(nextStepId(step, plan));
   }
 
   function goBack() {
@@ -190,32 +186,6 @@ export function CadastroWizard({
           onBack={history.length > 0 && !intentId ? goBack : undefined}
         />
       )}
-      {step === "usage" && (
-        <WhatsappUsageStep
-          value={answers.whatsappUsage}
-          onChange={(v) => setAnswers((a) => ({ ...a, whatsappUsage: v }))}
-          onNext={goNext}
-          onBack={goBack}
-        />
-      )}
-      {step === "dedicated_number" && <DedicatedNumberGuide onNext={goNext} onBack={goBack} />}
-      {step === "prior_api" && (
-        <PriorApiStep
-          value={answers.priorApi}
-          onChange={(v) => setAnswers((a) => ({ ...a, priorApi: v }))}
-          onNext={goNext}
-          onBack={goBack}
-        />
-      )}
-      {step === "fb_page" && (
-        <FacebookPageStep
-          value={answers.fbPage}
-          onChange={(v) => setAnswers((a) => ({ ...a, fbPage: v }))}
-          onNext={goNext}
-          onBack={goBack}
-        />
-      )}
-      {step === "page_creation" && <PageCreationGuide onNext={goNext} onBack={goBack} />}
       {step === "addons" && (
         <AddonsStep
           intentId={intentId}

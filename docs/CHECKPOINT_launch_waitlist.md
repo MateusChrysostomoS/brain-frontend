@@ -41,7 +41,7 @@ call one helper, also in `_lib/launch.ts`:
 ```ts
 export function isPurchaseGated(catalogIds: string[]): boolean {
   if (PRODUCT_LAUNCHED) return false;
-  return catalogRequiresWhatsappCoexistence(catalogIds);   // lib/manage-api.ts
+  return catalogIncludesSecretaria(catalogIds);   // lib/manage-api.ts
 }
 ```
 
@@ -49,7 +49,7 @@ export function isPurchaseGated(catalogIds: string[]): boolean {
 every buy button) and wrong about the commercial reality — it also blocked PreCheck, which
 is on sale. The two products launch independently: what is not ready is secretarIA's
 WhatsApp Coexistence approval, which is exactly what
-`catalogRequiresWhatsappCoexistence` already identifies (every `secretaria*` plan + the
+`catalogIncludesSecretaria` already identifies (every `secretaria*` plan + the
 combo, mirroring brain-api's catalog). Reusing it means the gate and the pre-checkout
 trial disclosure can never disagree about what "a secretarIA purchase" is.
 
@@ -76,7 +76,7 @@ For a gated card neither the anonymous path (`/cadastro`) nor the logged-in path
 `<CheckoutTrialNotice />` is suppressed on the same condition — it is a disclosure about a
 checkout the button cannot reach, and leaving it would promise a trial nobody can start.
 (On an ungated PreCheck card it now mounts but renders nothing and fires no
-`/public/checkout-config` request, since `catalogRequiresWhatsappCoexistence` is false
+`/public/checkout-config` request, since `catalogIncludesSecretaria` is false
 there too.)
 
 ### Door 2 — `cadastro/page.tsx` (the signup wizard route)

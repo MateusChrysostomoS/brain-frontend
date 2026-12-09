@@ -9,7 +9,7 @@
 // signal there is; a same-origin cookie session is already found by
 // ensureSession() before this is ever asked.
 
-import { catalogRequiresWhatsappCoexistence } from "./manage-api";
+import { catalogIncludesSecretaria } from "./manage-api";
 import { assinarPath, parseOffer } from "./offer-routing";
 
 export const CONSOLE_ORIGIN = "console";
@@ -37,7 +37,7 @@ export function anonymousCheckoutRoute(input: {
 const SECRETARIA_BASE = "/secretaria";
 
 function isSecretariaPurchase(catalogIds: string[]): boolean {
-  return catalogRequiresWhatsappCoexistence(catalogIds);
+  return catalogIncludesSecretaria(catalogIds);
 }
 
 // Where the signup wizard goes after a courtesy-coupon activation (no Stripe round trip).

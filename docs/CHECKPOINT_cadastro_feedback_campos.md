@@ -1,5 +1,7 @@
 # CHECKPOINT — feedback de campo obrigatório no /cadastro (+ `.btn:disabled` no DS)
 
+> **Atualização 2026-12-09 (TASK-115):** o WhatsApp da secretarIA não funciona e saiu dos sites: as perguntas de WhatsApp, Facebook e Meta do cadastro e do "criar clínica", o envio delas e o cliente da ativação do WhatsApp não existem mais neste repo; leia essas menções como histórico. Só resta "WhatsApp em breve". Ver `CHECKPOINT_TASK115_FUNIL_COMPRA.md`.
+
 > Correção de bug, 2026-09-01. Origem: o Lucas testando o funil de aquisição — clicou
 > "Continuar" com o WhatsApp em branco, **nada aconteceu e nada avisou**, e ele concluiu
 > que o campo era opcional. Só passou pro pagamento depois de inventar um número.
