@@ -7,9 +7,6 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {} }) }));
-vi.mock("../../../_components/CheckoutTrialNotice", () => ({
-  CheckoutTrialNotice: () => createElement("p", null, "TRIAL-NOTICE"),
-}));
 
 import { SummaryStep } from "../../_components/SummaryStep";
 import { SECRETARIA_USAGE_NOTE } from "../../../_lib/pricing";
@@ -29,13 +26,11 @@ const count = (html: string) => html.split(SECRETARIA_USAGE_NOTE).length - 1;
 
 describe("SummaryStep per-appointment fee", () => {
   it.each(["secretaria_basico", "secretaria_anual", "complete_clinic_combo"])(
-    "shows it once, right by the trial notice, for %s",
+    "shows it once, right before the coupon link, for %s",
     (plan) => {
       const html = markup(`plan=${plan}`);
       expect(count(html)).toBe(1);
-      expect(html).toMatch(
-        /\+ R\$ 5 por consulta marcada pela secretarIA<\/p><p>TRIAL-NOTICE<\/p>/,
-      );
+      expect(html).toContain(`${SECRETARIA_USAGE_NOTE}</p><div class="cad-cupom">`);
     },
   );
 
@@ -43,6 +38,17 @@ describe("SummaryStep per-appointment fee", () => {
     "does not show it for a PreCheck-only selection (%s)",
     (plan) => {
       expect(count(markup(`plan=${plan}`))).toBe(0);
+    },
+  );
+});
+
+// Owner decision 2026-12-09: no plan has a test period, so the last screen before paying
+// promises nothing about billing starting later.
+describe("SummaryStep promises no test period", () => {
+  it.each(["secretaria_basico", "secretaria_anual", "complete_clinic_combo", "precheck_basic"])(
+    "says nothing about a test period or a deferred charge for %s",
+    (plan) => {
+      expect(markup(`plan=${plan}`)).not.toMatch(/Sem cobrança|período de teste|teste de conexão|Coexistence/i);
     },
   );
 });

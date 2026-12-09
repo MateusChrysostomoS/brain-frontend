@@ -11,9 +11,9 @@
 // DB and the visitor is logged in before they answer another question — even if they
 // abandon the wizard or never pay. Steps are pushed onto a history stack on every forward
 // move so "Voltar" always returns to the exact previous step, including the two
-// conditional guided screens. Up to two more steps sit right before `summary` for
-// secretarIA-bearing purchases: `addons` (Task 1a, not for the combo) and
-// `test_window` (the WhatsApp Coexistence connection-test-window explainer).
+// conditional guided screens. For secretarIA monthly/yearly one more step sits right
+// before `summary`: `addons` (Task 1a, not for the combo). There is no test period
+// (owner decision 2026-12-09), so nothing explains one before the summary.
 
 import { useMemo, useState } from "react";
 import { WizardShell } from "./WizardShell";
@@ -25,43 +25,12 @@ import { PriorApiStep } from "./PriorApiStep";
 import { FacebookPageStep } from "./FacebookPageStep";
 import { PageCreationGuide } from "./PageCreationGuide";
 import { AddonsStep } from "./AddonsStep";
-import { TestWindowExplainerStep } from "./TestWindowExplainerStep";
 import { SummaryStep } from "./SummaryStep";
 import { registerSignup, requestSignupEmailCode, saveSession, ManageApiError } from "@/lib/manage-api";
 import { EMPTY_ANSWERS, SIGNUP_ADDON_IDS, type StepId, type WizardAnswers } from "../lib/types";
 import { planChoices, type ResolvedPlan } from "../lib/plans";
-import { nextStepId } from "../lib/steps";
+import { PROGRESS_LABEL, nextStepId, stepProgress } from "../lib/steps";
 import { createClinicRoute } from "@/lib/new-clinic";
-
-// Ordinal position per step, used only for the progress bar (0..8). Branches
-// that skip a conditional screen simply jump positions instead of by one —
-// a minor visual jump, not worth a fully dynamic step count.
-const PROGRESS: Record<StepId, number> = {
-  plan: 0,
-  contact: 1,
-  usage: 2,
-  dedicated_number: 3,
-  prior_api: 4,
-  fb_page: 5,
-  page_creation: 6,
-  addons: 7,
-  test_window: 8,
-  summary: 9,
-};
-const LAST_INDEX = 9;
-
-const PROGRESS_LABEL: Record<StepId, string> = {
-  plan: "Plano",
-  contact: "Dados de contato",
-  usage: "Uso do WhatsApp",
-  dedicated_number: "Número dedicado",
-  prior_api: "Histórico do número",
-  fb_page: "Página no Facebook",
-  page_creation: "Criar Página",
-  addons: "Complementos",
-  test_window: "Período de teste",
-  summary: "Revisão",
-};
 
 type CadastroWizardProps = {
   plan: ResolvedPlan;
@@ -192,7 +161,7 @@ export function CadastroWizard({
   }
 
   return (
-    <WizardShell progress={PROGRESS[step] / LAST_INDEX} progressLabel={PROGRESS_LABEL[step]}>
+    <WizardShell progress={stepProgress(step)} progressLabel={PROGRESS_LABEL[step]}>
       {step === "plan" && (
         <PlanStep
           choices={choices}
@@ -254,12 +223,9 @@ export function CadastroWizard({
           selected={answers.selectedAddonIds}
           onSelectedChange={(ids) => setAnswers((a) => ({ ...a, selectedAddonIds: ids }))}
           onNext={goNext}
-          onSkip={() => setStep("test_window")}
+          onSkip={() => setStep("summary")}
           onBack={goBack}
         />
-      )}
-      {step === "test_window" && (
-        <TestWindowExplainerStep onNext={goNext} onSkip={() => setStep("summary")} onBack={goBack} />
       )}
       {step === "summary" && (
         <SummaryStep answers={answers} plan={plan} intentId={intentId} onBack={goBack} />

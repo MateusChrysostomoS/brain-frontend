@@ -46,29 +46,12 @@ export function courtesySuccessRoute(catalogIds: string[]): string {
   return `${base}?courtesy=1`;
 }
 
-// Who is about to buy from a plan card, as far as the trial promise is concerned.
-// - "new-clinic": the explicit `intencao=nova-clinica` creation (personal account), which
-//   starts a trial like a cold signup;
-// - "clinic": a clinic session (tenant, not admin) buying for its OWN clinic. brain-api's
-//   logged-in checkout of an existing clinic has NO trial: the card is charged at once;
-// - "visitor": everyone else (no session, an admin, a session without a clinic). Their
-//   click leads to the signup funnel, which does start a trial.
-export type CheckoutAudience = "new-clinic" | "clinic" | "visitor";
-
-export function checkoutAudience(input: {
-  newClinic: boolean;
-  session: { tenantId: string; role: string } | null;
-}): CheckoutAudience {
-  if (input.newClinic) return "new-clinic";
-  const s = input.session;
-  if (s && s.tenantId && s.role !== "admin") return "clinic";
-  return "visitor";
-}
-
-// The "Sem cobrança agora" notice is only true where a trial starts. `null` = the session
-// is not known yet: render nothing rather than flash a promise that may be false.
-export function showsTrialNotice(audience: CheckoutAudience | null): boolean {
-  return audience === "visitor" || audience === "new-clinic";
+// True for a clinic session (a tenant, not an admin) buying for its OWN clinic: the only
+// buyer a plan card looks an entitlement up for, to decide between a checkout and an
+// add-product. No session, an admin or a session without a clinic just sees the ordinary
+// checkout.
+export function isClinicBuyer(session: { tenantId: string; role: string } | null): boolean {
+  return Boolean(session && session.tenantId && session.role !== "admin");
 }
 
 // `detail` is ManageApiError.message — FastAPI's `detail` string (a stable code).

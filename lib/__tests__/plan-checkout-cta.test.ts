@@ -3,11 +3,9 @@ import * as React from "react";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { CtaDecision } from "../add-product";
-import type { CheckoutAudience } from "../checkout-cta";
 
-type MountRead = { decision: CtaDecision; audience: CheckoutAudience | null };
 const hydrated = vi.hoisted(() => ({
-  read: { decision: { kind: "checkout" }, audience: null } as MountRead,
+  read: { kind: "checkout" } as CtaDecision,
   hydrate: true,
   calls: 0,
 }));
@@ -15,7 +13,8 @@ vi.mock("react", async (importOriginal) => {
   const actual = await importOriginal<typeof import("react")>();
   return {
     ...actual,
-    // Supply what the mount read learned (first state slot); render the actual component.
+    // Supply the add-product decision the mount read learned (first state slot); render the
+    // actual component.
     // Other state slots keep their initial values, so this tests JSX wiring, not API mocks.
     // With `hydrate: false` every slot keeps its initial value: the first paint.
     useState: (initial: unknown) => [
@@ -25,9 +24,6 @@ vi.mock("react", async (importOriginal) => {
   };
 });
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {} }) }));
-vi.mock("../../app/(site)/_components/CheckoutTrialNotice", () => ({
-  CheckoutTrialNotice: () => createElement("p", null, "TRIAL-NOTICE"),
-}));
 vi.mock("../../app/(site)/_components/LaunchWaitlistModal", () => ({ LaunchWaitlistModal: () => null }));
 vi.mock("../../app/(site)/_lib/launch", () => ({ isPurchaseGated: () => false }));
 
@@ -43,12 +39,12 @@ beforeEach(() => {
   vi.stubGlobal("React", React);
   hydrated.calls = 0;
   hydrated.hydrate = true;
-  hydrated.read = { decision: { kind: "checkout" }, audience: null };
+  hydrated.read = { kind: "checkout" };
 });
 
 describe("PlanCheckoutCta rendered label", () => {
   it("uses the hydrated add-product decision in the visible button", () => {
-    hydrated.read = { decision: { kind: "add-product", product: "precheck" }, audience: "clinic" };
+    hydrated.read = { kind: "add-product", product: "precheck" };
     const rendered = markup();
     expect(rendered).toContain("Adicionar à minha assinatura</button>");
     expect(rendered).not.toContain("Contratar PreCheck</button>");
@@ -58,22 +54,27 @@ describe("PlanCheckoutCta rendered label", () => {
   });
 });
 
-// Controller ruling R2: the trial notice ("Sem cobrança agora...") is only true for
-// purchases that start a trial.
-describe("PlanCheckoutCta trial notice", () => {
-  it("is not rendered before the session is known (no flash)", () => {
+// Owner decision 2026-12-09: no plan has a test period, so the card promises nothing
+// about billing under the button, whoever is buying and however the page hydrated.
+describe("PlanCheckoutCta promises no test period", () => {
+  const PROMISES = /Sem cobrança|período de teste|teste de conexão|Coexistence/i;
+
+  it("renders only the button for a secretarIA card on the first paint", () => {
     hydrated.hydrate = false;
-    expect(markup("secretaria_basico")).not.toContain("TRIAL-NOTICE");
+    const rendered = markup("secretaria_basico");
+    expect(rendered).not.toMatch(PROMISES);
+    expect(rendered).toContain("Contratar PreCheck</button>");
   });
-  it("is not rendered for a clinic session buying for its own clinic", () => {
-    hydrated.read = { decision: { kind: "checkout" }, audience: "clinic" };
-    expect(markup("secretaria_basico")).not.toContain("TRIAL-NOTICE");
-  });
-  it("is rendered for an anonymous visitor and for the nova-clinica intent", () => {
-    hydrated.read = { decision: { kind: "checkout" }, audience: "visitor" };
-    expect(markup("secretaria_basico")).toContain("TRIAL-NOTICE");
-    hydrated.calls = 0;
-    hydrated.read = { decision: { kind: "checkout" }, audience: "new-clinic" };
-    expect(markup("secretaria_basico")).toContain("TRIAL-NOTICE");
+
+  it("renders no billing promise once hydrated, for any decision", () => {
+    for (const read of [
+      { kind: "checkout" },
+      { kind: "add-product", product: "precheck" },
+      { kind: "blocked", message: "Regularize o pagamento para adicionar." },
+    ] as CtaDecision[]) {
+      hydrated.calls = 0;
+      hydrated.read = read;
+      expect(markup("secretaria_basico")).not.toMatch(PROMISES);
+    }
   });
 });

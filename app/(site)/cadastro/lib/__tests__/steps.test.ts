@@ -1,10 +1,11 @@
 // The /cadastro transition table. It decides whether a buyer sees the WhatsApp
-// questionnaire, the add-ons step and the connection-test explainer before paying.
+// questionnaire and the add-ons step before paying. No plan has a test period any
+// more (owner decision 2026-12-09), so nothing sits between those and the summary.
 
 import { describe, expect, it } from "vitest";
-import { nextStepId } from "../steps";
+import { PROGRESS_LABEL, nextStepId, stepProgress } from "../steps";
 import { resolvePlan, type ResolvedPlan } from "../plans";
-import { EMPTY_ANSWERS, type WizardAnswers } from "../types";
+import { EMPTY_ANSWERS, type StepId, type WizardAnswers } from "../types";
 
 function plan(id: string): ResolvedPlan {
   const resolved = resolvePlan(new URLSearchParams({ plan: id }));
@@ -30,9 +31,9 @@ describe("nextStepId after the eligibility questions", () => {
     expect(nextStepId("page_creation", hasPage, yearly)).toBe("addons");
   });
 
-  it("takes the combo straight to the test-window explainer", () => {
-    expect(nextStepId("fb_page", answers({ fbPage: "yes_admin" }), combo)).toBe("test_window");
-    expect(nextStepId("page_creation", answers({ fbPage: "no" }), combo)).toBe("test_window");
+  it("takes the combo straight to the summary", () => {
+    expect(nextStepId("fb_page", answers({ fbPage: "yes_admin" }), combo)).toBe("summary");
+    expect(nextStepId("page_creation", answers({ fbPage: "no" }), combo)).toBe("summary");
   });
 
   it("detours through the page-creation guide without a Facebook page", () => {
@@ -56,8 +57,35 @@ describe("nextStepId elsewhere", () => {
     expect(nextStepId("usage", answers({ whatsappUsage: "business_recent" }), monthly)).toBe("prior_api");
     expect(nextStepId("dedicated_number", answers(), monthly)).toBe("prior_api");
     expect(nextStepId("prior_api", answers(), monthly)).toBe("fb_page");
-    expect(nextStepId("addons", answers(), yearly)).toBe("test_window");
-    expect(nextStepId("test_window", answers(), combo)).toBe("summary");
+    expect(nextStepId("addons", answers(), monthly)).toBe("summary");
+    expect(nextStepId("addons", answers(), yearly)).toBe("summary");
     expect(nextStepId("summary", answers(), combo)).toBe("summary");
+  });
+});
+
+describe("progress bar", () => {
+  const flow: StepId[] = [
+    "plan",
+    "contact",
+    "usage",
+    "dedicated_number",
+    "prior_api",
+    "fb_page",
+    "page_creation",
+    "addons",
+    "summary",
+  ];
+
+  it("runs from the first step to exactly full at the summary, strictly increasing", () => {
+    expect(stepProgress("plan")).toBe(0);
+    expect(stepProgress("summary")).toBe(1);
+    const values = flow.map(stepProgress);
+    expect(values).toEqual([...values].sort((a, b) => a - b));
+    expect(new Set(values).size).toBe(flow.length);
+  });
+
+  it("labels every step, and none of them is a test period", () => {
+    expect(Object.keys(PROGRESS_LABEL).sort()).toEqual([...flow].sort());
+    expect(Object.values(PROGRESS_LABEL).join(" ")).not.toMatch(/teste/i);
   });
 });

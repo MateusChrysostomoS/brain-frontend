@@ -24,15 +24,8 @@
 // - brain-api answers 409 `has_active_subscription` while TASK B's guard is on
 //   (a second subscription would replace the first); the copy says so.
 //
-// Also renders CheckoutTrialNotice right under the button — the pre-checkout
-// billing/trial disclosure. Scoped to secretarIA-bearing purchases only (see
-// catalogRequiresWhatsappCoexistence); a PreCheck-only card shows nothing. And
-// only shown where a trial actually starts (checkoutAudience / showsTrialNotice
-// in lib/checkout-cta.ts): an anonymous visitor's signup and the nova-clinica
-// creation. A clinic session buying for its OWN clinic gets no trial from
-// brain-api (the card is charged at once), so it never sees the notice; and
-// nothing is shown until the mount read knows who is buying, so the promise
-// never flashes.
+// No plan has a test period (owner decision 2026-12-09): the card says nothing about
+// billing starting later, whoever is buying; the charge starts when the visitor pays.
 //
 // PRE-LAUNCH GATE: because every purchasable card on the site routes its CTA
 // through this one component, it is also the single place the launch gate needs
@@ -40,9 +33,8 @@
 // not as a global boolean (a global one blocked PreCheck too, which is on
 // sale). isPurchaseGated answers that for the ids this particular card carries:
 // while it is true, handleClick short-circuits into LaunchWaitlistModal before
-// it looks at the session at all, and the trial notice is suppressed (see
-// below). Nothing about the card's own markup — prices, copy, layout — changes
-// either way.
+// it looks at the session at all. Nothing about the card's own markup — prices,
+// copy, layout — changes either way.
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -60,15 +52,8 @@ import { consoleReturnRoute, returnToFromOrigem } from "@/lib/console-return";
 import { decideCta, type CtaDecision, type ProductFamily } from "@/lib/add-product";
 import { createEntitlementReader } from "@/lib/add-product-entitlement";
 import { AddProductDialog } from "./AddProductDialog";
-import {
-  anonymousCheckoutRoute,
-  checkoutAudience,
-  checkoutErrorMessage,
-  showsTrialNotice,
-  type CheckoutAudience,
-} from "@/lib/checkout-cta";
+import { anonymousCheckoutRoute, checkoutErrorMessage, isClinicBuyer } from "@/lib/checkout-cta";
 import { isPurchaseGated } from "../_lib/launch";
-import { CheckoutTrialNotice } from "./CheckoutTrialNotice";
 import { LaunchWaitlistModal } from "./LaunchWaitlistModal";
 import { createClinicRoute, wantsNewClinic } from "@/lib/new-clinic";
 
@@ -117,14 +102,8 @@ export function PlanCheckoutCta({
   const router = useRouter();
   const triggerRef = useRef<HTMLButtonElement>(null);
 
-  // What the mount read learned: the card's add-product decision and who is buying
-  // (audience null = not known yet, so the trial notice stays hidden).
-  const [mountRead, setMountRead] = useState<{ decision: CtaDecision; audience: CheckoutAudience | null }>({
-    decision: { kind: "checkout" },
-    audience: null,
-  });
-  const cardDecision = mountRead.decision;
-  const setCardDecision = (decision: CtaDecision) => setMountRead((read) => ({ ...read, decision }));
+  // What the mount read learned: the card's add-product decision.
+  const [cardDecision, setCardDecision] = useState<CtaDecision>({ kind: "checkout" });
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [adminNotice, setAdminNotice] = useState(false);
@@ -132,8 +111,8 @@ export function PlanCheckoutCta({
   const [addProduct, setAddProduct] = useState<{ product: ProductFamily; session: Session; returnTo?: "console" } | null>(null);
 
   // The authenticated path bills `plan` itself, which may not appear in the
-  // anonymous-flow `catalogIds` list — include it so CheckoutTrialNotice sees
-  // the full purchase when deciding whether it's secretarIA-bearing.
+  // anonymous-flow `catalogIds` list — include it so the launch gate and the
+  // waitlist hint see the full purchase.
   const purchaseCatalogIds = Array.from(new Set([plan, ...catalogIds]));
 
   // Whether THIS card's purchase is still behind the launch gate. Scoped to the
@@ -147,10 +126,7 @@ export function PlanCheckoutCta({
     void (async () => {
       const newClinic = wantsNewClinic(new URLSearchParams(window.location.search));
       const session = newClinic ? null : getSession() ?? await ensureSession().catch(() => null);
-      const audience = checkoutAudience({ newClinic, session });
-      if (canceled) return;
-      setMountRead((read) => ({ ...read, audience }));
-      if (audience !== "clinic" || !session) return;
+      if (canceled || !session || !isClinicBuyer(session)) return;
       try {
         const ent = await readCardEntitlement(`${session.tenantId}:${session.token}`);
         if (!canceled) setCardDecision(decideCta(ent, plan));
@@ -259,20 +235,6 @@ export function PlanCheckoutCta({
       >
         {pending ? "Verificando assinatura…" : cardDecision.kind === "add-product" ? "Adicionar à minha assinatura" : label}
       </button>
-
-      {/* Pre-checkout trial disclosure, for the purchases that start a trial
-          (anonymous signup, nova-clinica). Renders nothing for a PreCheck-only
-          purchase (see catalogRequiresWhatsappCoexistence).
-
-          Hidden for a clinic session buying for its own clinic: that logged-in
-          checkout has no trial, so "Sem cobrança agora" would be false. Hidden
-          until the mount read knows the audience, so it never flashes.
-
-          Suppressed entirely behind the launch gate: it is a disclosure ABOUT
-          a checkout the button currently cannot reach, so showing it would
-          promise a trial nobody can start (and it would fire a
-          /public/checkout-config request per card for nothing). */}
-      {!gated && showsTrialNotice(mountRead.audience) && <CheckoutTrialNotice catalogIds={purchaseCatalogIds} />}
 
       {secondaryHref && secondaryLabel && (
         <Link

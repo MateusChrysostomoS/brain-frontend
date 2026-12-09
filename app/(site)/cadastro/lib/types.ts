@@ -47,8 +47,8 @@ export const SIGNUP_ADDON_IDS: readonly SignupAddonId[] = ["analytics_bi_advance
 // PreCheck tiers, or secretarIA monthly/yearly once the launch gate is open.
 // With nothing to choose, the wizard starts at `contact`.
 // `dedicated_number` and `page_creation` are conditional guided screens, and
-// `addons`/`test_window` are shown only for secretarIA-bearing purchases — see the
-// transition table in lib/steps.ts.
+// `addons` is shown only for secretarIA monthly/yearly — see the transition table in
+// lib/steps.ts.
 export type StepId =
   | "plan"
   | "contact"
@@ -58,7 +58,6 @@ export type StepId =
   | "fb_page"
   | "page_creation"
   | "addons"
-  | "test_window"
   | "summary";
 
 export type WizardAnswers = {

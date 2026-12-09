@@ -37,24 +37,6 @@ export function offerAction(ent: Entitlements | null, plan: OfferPlanId, gated: 
   return { kind: "contact" };
 }
 
-// Ruling R15: a purchase on this page has no test period (only NEW accounts get the
-// WhatsApp test window the landing promises), so every card that can actually be
-// bought and includes secretarIA says that billing starts at once. Cards that only
-// lead to the team, are gated, current or blocked show nothing.
-export const NO_TRIAL_NOTE =
-  "Sem período de teste: a cobrança começa assim que você confirmar o pagamento.";
-
-const SECRETARIA_OFFERS: ReadonlySet<OfferPlanId> = new Set<OfferPlanId>([
-  "secretaria_basico",
-  "secretaria_anual",
-  "complete_clinic_combo",
-]);
-
-export function noTrialNote(plan: OfferPlanId, action: OfferAction): string | null {
-  const buyable = action.kind === "checkout" || action.kind === "add-product";
-  return buyable && SECRETARIA_OFFERS.has(plan) ? NO_TRIAL_NOTE : null;
-}
-
 // /login, coming back to the plans page. `destination` is re-checked against the
 // allow-list and rebuilt (offer-routing.ts) — raw input never travels in `next`.
 export function plansLoginHref(destination: string): string {

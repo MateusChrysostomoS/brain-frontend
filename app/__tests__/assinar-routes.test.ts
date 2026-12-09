@@ -75,21 +75,6 @@ describe("generic Brain signup and privacy after subscribing (TASK-115)", () => 
     expect(src).toContain("privacyPolicyHref(");
     expect(src).toContain("Aceitar e entrar");
   });
-
-  it("says the billing cycle, not the monthly one, starts at approval", () => {
-    // The yearly offer shows this notice too.
-    const src = code("app/(site)/_components/CheckoutTrialNotice.tsx");
-    expect(src.split("o ciclo de cobrança começa na data da aprovação")).toHaveLength(3);
-    expect(src).not.toContain("ciclo mensal");
-  });
-
-  it("says the same on the wizard's test-window screen, in both of its variants", () => {
-    // Yearly buyers reach that screen too.
-    const src = code("app/(site)/cadastro/_components/TestWindowExplainerStep.tsx");
-    expect(src).toContain("o ciclo de cobrança começa na data da aprovação");
-    expect(src).toContain("O ciclo de cobrança começa na data da aprovação");
-    expect(src).not.toMatch(/ciclo mensal/i);
-  });
 });
 
 describe("/app/planos logged-in plans page (TASK-115)", () => {
@@ -117,12 +102,6 @@ describe("/app/planos logged-in plans page (TASK-115)", () => {
 
   it("asks the launch gate before offering a purchase", () => {
     expect(code(PLANOS)).toContain("isPurchaseGated(");
-  });
-
-  // Ruling R15: which cards show it is driven in lib/__tests__/plans-page.test.ts.
-  it("renders the no-test-period line from noTrialNote with the page's note style", () => {
-    expect(code(PLANOS)).toMatch(/noTrialNote\(plan, action\)/);
-    expect(code(PLANOS)).toMatch(/className="planos-note"[^>]*>\{noTrial\}/);
   });
 
   // readPlansBoot (lib/plans-page.ts) is where the account probe is awaited; its

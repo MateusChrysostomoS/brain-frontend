@@ -4,10 +4,9 @@ import {
   CONSOLE_ORIGIN,
   PLANS_NEXT_PATH,
   anonymousCheckoutRoute,
-  checkoutAudience,
   checkoutErrorMessage,
   courtesySuccessRoute,
-  showsTrialNotice,
+  isClinicBuyer,
 } from "../checkout-cta";
 import { safeNextPath } from "../safe-next";
 
@@ -108,34 +107,18 @@ describe("checkoutErrorMessage", () => {
   });
 });
 
-// Controller ruling R2 (TASK-115): the "Sem cobrança agora" trial notice is true only for
-// purchases that start a trial — an anonymous visitor's signup and the explicit
-// "nova clínica" creation. A clinic session buying for its own clinic gets NO trial in
-// brain-api, so the card would be charged at once: the notice must not be shown there.
-describe("checkoutAudience / showsTrialNotice", () => {
-  const clinic = { tenantId: "t-1", role: "manager" };
-
-  it("a clinic session buying for its own clinic is the clinic audience", () => {
-    expect(checkoutAudience({ newClinic: false, session: clinic })).toBe("clinic");
-    expect(checkoutAudience({ newClinic: false, session: { tenantId: "t-1", role: "doctor" } })).toBe("clinic");
+// Who the card's mount read looks up an entitlement for: a clinic session (a tenant, not
+// an admin) buying for its OWN clinic. Everyone else sees the card's ordinary checkout.
+describe("isClinicBuyer", () => {
+  it("a session with a clinic that is not an admin is a clinic buyer", () => {
+    expect(isClinicBuyer({ tenantId: "t-1", role: "manager" })).toBe(true);
+    expect(isClinicBuyer({ tenantId: "t-1", role: "doctor" })).toBe(true);
   });
 
-  it("the nova-clinica intent wins over any session", () => {
-    expect(checkoutAudience({ newClinic: true, session: clinic })).toBe("new-clinic");
-    expect(checkoutAudience({ newClinic: true, session: null })).toBe("new-clinic");
-  });
-
-  it("no session, an admin, or a session without a clinic is a visitor", () => {
-    expect(checkoutAudience({ newClinic: false, session: null })).toBe("visitor");
-    expect(checkoutAudience({ newClinic: false, session: { tenantId: "", role: "admin" } })).toBe("visitor");
-    expect(checkoutAudience({ newClinic: false, session: { tenantId: "t-1", role: "admin" } })).toBe("visitor");
-    expect(checkoutAudience({ newClinic: false, session: { tenantId: "", role: "manager" } })).toBe("visitor");
-  });
-
-  it("shows the trial notice only to purchases that get a trial, never before the session is known", () => {
-    expect(showsTrialNotice("visitor")).toBe(true);
-    expect(showsTrialNotice("new-clinic")).toBe(true);
-    expect(showsTrialNotice("clinic")).toBe(false);
-    expect(showsTrialNotice(null)).toBe(false);
+  it("no session, an admin, or a session without a clinic is not", () => {
+    expect(isClinicBuyer(null)).toBe(false);
+    expect(isClinicBuyer({ tenantId: "", role: "admin" })).toBe(false);
+    expect(isClinicBuyer({ tenantId: "t-1", role: "admin" })).toBe(false);
+    expect(isClinicBuyer({ tenantId: "", role: "manager" })).toBe(false);
   });
 });

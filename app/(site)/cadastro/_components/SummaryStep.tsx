@@ -4,10 +4,10 @@
 // did that at the first card), so this step only: attaches the collected `intake` to the
 // signup intent via the authenticated POST /doctor/onboarding/intake (best-effort — the
 // visitor is logged in), then opens the Stripe Checkout session for the existing intent
-// and redirects. Also renders CheckoutTrialNotice right above the submit button — this is
-// the cold-signup funnel's last screen before Stripe's hosted Checkout page, so the
-// billing/trial disclosure must be visible here. Passes `plan.catalogIds` (the wizard's
-// actual selection) so the notice renders nothing for a PreCheck-only signup. The review
+// and redirects. This is the cold-signup funnel's last screen before Stripe's hosted
+// Checkout page; for a selection that carries the secretarIA it shows the per-appointment
+// charge on top of the plan price (SECRETARIA_USAGE_NOTE). There is no test period
+// (owner decision 2026-12-09), so nothing here says billing starts later. The review
 // rows also surface `answers.selectedAddonIds` (Task 1a) — the add-on choice AddonsStep
 // already PATCHed onto the intent itself before handing off here, so this step only
 // displays it, it doesn't send it again.
@@ -30,7 +30,6 @@ import {
 } from "@/lib/manage-api";
 import { courtesySuccessRoute } from "@/lib/checkout-cta";
 import { ADDON_SUMMARY_LABEL } from "@/lib/signup-addon-labels";
-import { CheckoutTrialNotice } from "../../_components/CheckoutTrialNotice";
 import { SECRETARIA_USAGE_NOTE } from "../../_lib/pricing";
 import { isPrecheckPlan, type ResolvedPlan } from "../lib/plans";
 import type { WizardAnswers } from "../lib/types";
@@ -195,11 +194,6 @@ export function SummaryStep({ answers, plan, intentId, onBack }: SummaryStepProp
       {catalogRequiresWhatsappCoexistence(plan.catalogIds) && (
         <p className="cad-plan-usage mt-s">{SECRETARIA_USAGE_NOTE}</p>
       )}
-
-      {/* Pre-checkout billing disclosure — this submit opens the Stripe Checkout session
-          for the already-registered intent and redirects straight there. Renders nothing
-          for a PreCheck-only selection (see catalogRequiresWhatsappCoexistence). */}
-      <CheckoutTrialNotice catalogIds={plan.catalogIds} />
 
       {/* Cortesia: ativa na hora, sem cartão e sem assinatura no Stripe. Fica
           atrás de um link porque um campo sempre visível faz todo visitante
