@@ -17,8 +17,7 @@
 //
 // Deliberately NOT gated (out of scope — these serve clinics that already
 // bought, which the gate cannot produce but which must keep working): the
-// /app/reativar subscription reactivation, the admin "Modo médico"
-// impersonation, and the billing portal.
+// admin "Modo médico" impersonation and the billing portal.
 
 import { catalogRequiresWhatsappCoexistence } from "@/lib/manage-api";
 
@@ -29,9 +28,9 @@ export const PRODUCT_LAUNCHED = false;
 // True when a purchase carrying these catalog ids must be intercepted by the
 // waitlist instead of reaching /cadastro or Stripe Checkout.
 //
-// Reuses catalogRequiresWhatsappCoexistence — the same "is this purchase
-// secretarIA-bearing?" test CheckoutTrialNotice already trusts, mirroring
-// brain-api's catalog semantics (every `secretaria*` plan + the combo). A
+// Reuses catalogRequiresWhatsappCoexistence — the "is this purchase
+// secretarIA-bearing?" test, mirroring brain-api's catalog semantics (every
+// `secretaria*` plan + the combo). A
 // PreCheck-only purchase (precheck_basic / precheck_advanced, and any add-on
 // bought alongside them) is never gated.
 export function isPurchaseGated(catalogIds: string[]): boolean {

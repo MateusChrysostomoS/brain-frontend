@@ -743,12 +743,12 @@ describe("upgradePrecheckPlan", () => {
 });
 
 // ---------------------------------------------------------------------------
-// catalogRequiresWhatsappCoexistence — truth table backing the pre-checkout
-// disclosure's PreCheck-only exclusion (CheckoutTrialNotice)
+// catalogRequiresWhatsappCoexistence — truth table for "does this purchase carry the
+// secretarIA?" (launch gate, signup route, per-appointment charge line)
 // ---------------------------------------------------------------------------
 
 describe("catalogRequiresWhatsappCoexistence", () => {
-  it("PreCheck-only catalog -> false (no secretarIA, no Coexistence promise)", () => {
+  it("PreCheck-only catalog -> false (no secretarIA)", () => {
     expect(api.catalogRequiresWhatsappCoexistence(["precheck"])).toBe(false);
   });
 
@@ -807,43 +807,6 @@ describe("getSecretariaHubToken", () => {
 // ---------------------------------------------------------------------------
 // Self-service cold signup (public, unauthenticated) — CONTRACTS §14
 // ---------------------------------------------------------------------------
-
-describe("getCheckoutTrialDays", () => {
-  it("18a. 200 with a valid trial_period_days resolves the number, unauthenticated", async () => {
-    fetchMock.mockResolvedValueOnce(mockResponse(200, { trial_period_days: 75 }));
-
-    const result = await api.getCheckoutTrialDays();
-
-    expect(result).toBe(75);
-    const call = fetchMock.mock.calls[0];
-    expect(call[0]).toBe("/public/checkout-config");
-    expect(call[1].headers.Authorization).toBeUndefined();
-  });
-
-  it("18b. non-200 response resolves null instead of throwing", async () => {
-    fetchMock.mockResolvedValueOnce(mockResponse(500, { detail: "server_error" }));
-
-    await expect(api.getCheckoutTrialDays()).resolves.toBeNull();
-  });
-
-  it("18c. malformed body (non-numeric trial_period_days) resolves null", async () => {
-    fetchMock.mockResolvedValueOnce(mockResponse(200, { trial_period_days: "75" }));
-
-    await expect(api.getCheckoutTrialDays()).resolves.toBeNull();
-  });
-
-  it("18d. network failure resolves null instead of rejecting", async () => {
-    fetchMock.mockRejectedValueOnce(new Error("network down"));
-
-    await expect(api.getCheckoutTrialDays()).resolves.toBeNull();
-  });
-
-  it("18e. trial_period_days === 0 resolves 0 (caller renders nothing, not a fetch failure)", async () => {
-    fetchMock.mockResolvedValueOnce(mockResponse(200, { trial_period_days: 0 }));
-
-    await expect(api.getCheckoutTrialDays()).resolves.toBe(0);
-  });
-});
 
 describe("getCheckoutConfig", () => {
   it("resolves trial_period_days + addons, unauthenticated", async () => {
@@ -1503,104 +1466,6 @@ describe("createSecretaryInvite", () => {
       api.createSecretaryInvite(session, { name: "Rita", email: "ja@existe.com" }),
       409,
       "email_already_registered",
-    );
-  });
-});
-
-// ---------------------------------------------------------------------------
-// Activation test window — /app/reativar (Task 2)
-// ---------------------------------------------------------------------------
-
-describe("getTestWindow", () => {
-  it("GETs /doctor/onboarding/test-window authenticated and passes the shape through", async () => {
-    const session = makeSession({ token: "tok1" });
-    const body = {
-      applicable: true,
-      days_total: 14,
-      started_at: "2026-07-10T12:00:00Z",
-      deadline_at: "2026-07-24T12:00:00Z",
-      onboarding_state: "aquecimento",
-      connected_at: null,
-      expired: false,
-      notified: false,
-      subscription_status: "trialing",
-      can_restart: false,
-    };
-    fetchMock.mockResolvedValueOnce(mockResponse(200, body));
-
-    const result = await api.getTestWindow(session);
-
-    expect(result).toEqual(body);
-    const call = fetchMock.mock.calls[0];
-    expect(call[0]).toBe("/doctor/onboarding/test-window");
-    expect(call[1].headers.Authorization).toBe("Bearer tok1");
-  });
-
-  it("applicable=false (e.g. PreCheck-only plan)", async () => {
-    const session = makeSession({ token: "tok1" });
-    fetchMock.mockResolvedValueOnce(
-      mockResponse(200, {
-        applicable: false,
-        days_total: 0,
-        started_at: null,
-        deadline_at: null,
-        onboarding_state: "ativo",
-        connected_at: null,
-        expired: false,
-        notified: false,
-        subscription_status: "active",
-        can_restart: false,
-      }),
-    );
-
-    const result = await api.getTestWindow(session);
-    expect(result.applicable).toBe(false);
-  });
-});
-
-describe("restartTestWindow", () => {
-  it("POSTs the restart, authenticated, and resolves the new deadline + payment_method_present", async () => {
-    const session = makeSession({ token: "tok1" });
-    fetchMock.mockResolvedValueOnce(
-      mockResponse(200, {
-        restarted: true,
-        deadline_at: "2026-08-05T12:00:00Z",
-        payment_method_present: false,
-      }),
-    );
-
-    const result = await api.restartTestWindow(session);
-
-    expect(result).toEqual({
-      restarted: true,
-      deadline_at: "2026-08-05T12:00:00Z",
-      payment_method_present: false,
-    });
-    const call = fetchMock.mock.calls[0];
-    expect(call[0]).toBe("/doctor/onboarding/test-window/restart");
-    expect(call[1].method).toBe("POST");
-    expect(call[1].headers.Authorization).toBe("Bearer tok1");
-  });
-
-  it("409 checkout_required -> ManageApiError 409 (caller routes to /app/billing)", async () => {
-    const session = makeSession({ token: "tok1" });
-    fetchMock.mockResolvedValueOnce(
-      mockResponse(409, { detail: "checkout_required" }),
-    );
-
-    await expectManageError(api.restartTestWindow(session), 409, "checkout_required");
-  });
-
-  it("409 test_window_not_applicable -> ManageApiError 409", async () => {
-    const session = makeSession({ token: "tok1" });
-    fetchMock.mockResolvedValueOnce(
-      mockResponse(409, { detail: "test_window_not_applicable" }),
-    );
-
-    await expectManageError(
-      api.restartTestWindow(session),
-      409,
-      "test_window_not_applicable",
     );
   });
 });

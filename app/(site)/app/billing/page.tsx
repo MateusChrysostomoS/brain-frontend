@@ -221,9 +221,6 @@ export default function BillingPage() {
                 <BrandIcon name="edit" />
                 {portalPending ? "Abrindo a página de pagamento…" : "Gerenciar assinatura"}
               </button>
-                <Link href="/app/reativar" className="billing-trial-link">
-                  Consultar o período de teste de ativação <span aria-hidden="true">→</span>
-                </Link>
               </div>
 
 

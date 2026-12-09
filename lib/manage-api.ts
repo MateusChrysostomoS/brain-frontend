@@ -15,7 +15,7 @@
 //   POST /doctor/secretaria/hub-token -> secretarIA hub token (getSecretariaHubToken)
 //   POST /demo-requests  -> lead-capture confirmation         (submitDemoRequest)
 //   POST /public/launch-waitlist -> pre-launch waitlist capture (submitLaunchWaitlist)
-//   GET  /public/checkout-config         -> trial length + add-on availability (getCheckoutConfig, getCheckoutTrialDays)
+//   GET  /public/checkout-config         -> add-on availability (getCheckoutConfig)
 //   POST /public/signup-intents          -> register lead + session  (registerSignup)
 //   PATCH /public/signup-intents/{id}    -> update add-on selection  (updateSignupIntentCatalog)
 //   POST /doctor/onboarding/intake       -> attach wizard intake     (attachSignupIntake)
@@ -23,8 +23,6 @@
 //   GET  /public/onboarding-status       -> async webhook activation (getOnboardingStatus)
 //   POST /public/courtesy-redemptions    -> ativação por cupom (redeemCourtesyCoupon)
 //   POST /auth/exchange-onboarding-token -> real session, one-time   (exchangeOnboardingToken)
-//   GET  /doctor/onboarding/test-window          -> activation test-window state (getTestWindow)
-//   POST /doctor/onboarding/test-window/restart  -> restart the test window      (restartTestWindow)
 //   GET  /billing/precheck/usage    -> PreCheck plan quota/usage/top-ups (getPrecheckBillingUsage)
 //   POST /billing/precheck/topup    -> Stripe Checkout URL for N avulso units   (createPrecheckTopupSession)
 //   POST /billing/precheck/upgrade  -> upgrade precheck_basic -> precheck_advanced (upgradePrecheckPlan)
@@ -838,13 +836,14 @@ export async function submitLaunchWaitlist(
 // ---------------------------------------------------------------------------
 
 // GET /public/checkout-config — unauthenticated config read backing the
-// pre-checkout trial disclosure (CheckoutTrialNotice component) and the
-// /cadastro add-ons step (AddonsStep). The deployed STRIPE_TRIAL_PERIOD_DAYS
-// value and per-add-on availability live ONLY on brain-api; this is the single
-// place the frontend learns them, so neither the disclosure copy nor the
-// add-ons list can ever hardcode a value that drifts from what's really live.
-// `addons` is optional — today's backend only returns `trial_period_days`;
-// treat an absent/empty list as "nothing offerable yet", never as an error.
+// /cadastro add-ons step (AddonsStep). Per-add-on availability lives ONLY on
+// brain-api; this is the single place the frontend learns it, so the add-ons
+// list can never hardcode a value that drifts from what's really live.
+// `trial_period_days` is still part of the backend's response (and of the shape
+// validated below) but nothing in the frontend reads it: no plan has a test
+// period (owner decision 2026-12-09), and the funnel neither offers nor
+// explains one. `addons` is optional — treat an absent/empty list as "nothing
+// offerable yet", never as an error.
 export type CheckoutConfigAddon = { id: string; available: boolean };
 
 export type CheckoutConfig = {
@@ -881,15 +880,6 @@ export async function getCheckoutConfig(): Promise<CheckoutConfig | null> {
   } catch {
     return null;
   }
-}
-
-// Resolves just the trial length in days — the original, narrower contract this
-// function has always had (see CheckoutTrialNotice). Thin wrapper over
-// getCheckoutConfig so the two can never drift; behavior is UNCHANGED for
-// existing callers/tests (null on any failure, 0 passed through as-is).
-export async function getCheckoutTrialDays(): Promise<number | null> {
-  const config = await getCheckoutConfig();
-  return config ? config.trial_period_days : null;
 }
 
 // Onboarding intake — collected by the /cadastro wizard (Feature 0) so brain-api
@@ -1141,13 +1131,12 @@ export type CatalogAddonId =
   | "human_backup_24_7";
 
 // True when the given catalog ids include a plan that enables the secretarIA
-// product — i.e. one that requires WhatsApp Coexistence approval on the
-// clinic's number before Stripe billing can start. Mirrors brain-api's
-// catalog semantics (services/catalog.py): every "secretaria*" plan id and
-// the combo enable secretarIA; a PreCheck-only purchase does not.
-// brain-api's trial-cancellation-on-no-approval behavior is scoped the same
-// way, so the pre-checkout disclosure (CheckoutTrialNotice) uses this to
-// decide whether it applies to a given purchase at all.
+// product — i.e. one that carries the WhatsApp (Coexistence) connection step on
+// the clinic's number. Mirrors brain-api's catalog semantics
+// (services/catalog.py): every "secretaria*" plan id and the combo enable
+// secretarIA; a PreCheck-only purchase does not. Used by the launch gate, the
+// signup route choice and the per-appointment charge line — never to promise a
+// test period (there is none).
 export function catalogRequiresWhatsappCoexistence(catalogIds: string[]): boolean {
   return catalogIds.some(
     (id) => id === "complete_clinic_combo" || id.startsWith("secretaria"),
@@ -2223,60 +2212,6 @@ export function pauseOnboarding(
   return manageFetch<unknown>(
     "/doctor/onboarding/pause",
     { method: "POST", body: JSON.stringify(payload) },
-    session.token,
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Activation test window (role=doctor|manager) — the billing-side
-// counterpart to the onboarding state above. A subscription's first Stripe cycle
-// is a "test window": nothing is charged until Meta approves WhatsApp
-// Coexistence, and the subscription auto-cancels if that approval doesn't land
-// before the deadline (see CheckoutTrialNotice for the pre-checkout disclosure of
-// this same window). Drives the /app/reativar screen (Task 2).
-// ---------------------------------------------------------------------------
-
-export type TestWindow = {
-  // False for a plan that never carries the WhatsApp Coexistence promise (e.g.
-  // PreCheck-only) — /app/reativar renders a "doesn't apply" state.
-  applicable: boolean;
-  days_total: number;
-  started_at: string | null;
-  deadline_at: string | null;
-  onboarding_state: string;
-  connected_at: string | null;
-  expired: boolean;
-  notified: boolean;
-  subscription_status: string | null;
-  // Whether POST .../restart is currently expected to succeed. The backend is
-  // still the authority — a restart attempt can still 409 regardless of this flag.
-  can_restart: boolean;
-};
-
-// GET /doctor/onboarding/test-window — current state of the tenant's activation
-// test window. Side-effect free; safe to poll/refetch freely (mirrors
-// getDoctorOnboarding above).
-export function getTestWindow(session: Session): Promise<TestWindow> {
-  return manageFetch<TestWindow>("/doctor/onboarding/test-window", {}, session.token);
-}
-
-export type RestartTestWindowResult = {
-  restarted: true;
-  deadline_at: string;
-  // False means no card is on file — the caller should point the tenant at
-  // /app/billing so the eventual (post-approval) charge doesn't fail.
-  payment_method_present: boolean;
-};
-
-// POST /doctor/onboarding/test-window/restart — starts a fresh test window (new
-// deadline) after the previous one expired unapproved. Throws ManageApiError 409
-// with `.message` one of `test_window_not_applicable` | `already_connected` |
-// `checkout_required` — the last one means the subscription needs a new Stripe
-// Checkout before it can carry a test window again.
-export function restartTestWindow(session: Session): Promise<RestartTestWindowResult> {
-  return manageFetch<RestartTestWindowResult>(
-    "/doctor/onboarding/test-window/restart",
-    { method: "POST" },
     session.token,
   );
 }
