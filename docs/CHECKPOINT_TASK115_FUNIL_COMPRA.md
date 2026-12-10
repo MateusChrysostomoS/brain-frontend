@@ -252,3 +252,11 @@ Depois da retirada do WhatsApp da secretarIA (2026-12-09, decisão 2), também a
   em navegador local (landing, `/assinar`, wizard, `/app/planos` com uma e com várias clínicas, redirecionamentos abertos recusados, `return_to` do console, aba Cadastros) é a Task 11
   do plano, depois da revisão de segurança independente.
 - Compra real, preços reais do Stripe e entrega da cobrança por consulta marcada não foram tocados: pertencem aos Planos 2, 3 e 5.
+
+## 409 `subscription_shape_unsupported` (2026-12-10, branch `task/TASK-115-avisos`)
+
+A brain-api recusa mudar o PreCheck de uma assinatura com item anual (ou com agendamento / cliente
+divergente). `addProductErrorMessage` e `precheckUpgradeErrorMessage` (`lib/add-product.ts`) mostram
+"A sua assinatura só pode ser alterada pela nossa equipe. Fale com a Brain." no diálogo de adicionar e no
+upgrade de `/app/billing`. Visto no navegador contra uma API simulada (não contra a brain-api real).
+LOCAL, sem push/deploy.
