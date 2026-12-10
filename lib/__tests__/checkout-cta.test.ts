@@ -93,6 +93,12 @@ describe("checkoutErrorMessage", () => {
     );
   });
 
+  it("explains a payment from the earlier signup still in flight (409 checkout_payment_processing)", () => {
+    expect(checkoutErrorMessage(409, "checkout_payment_processing")).toBe(
+      "O pagamento que você começou no cadastro ainda está sendo confirmado. Aguarde alguns minutos e recarregue a página.",
+    );
+  });
+
   it("keeps the existing 503 / 422 / fallback copy", () => {
     expect(checkoutErrorMessage(503, "billing_not_configured")).toBe(
       "Cobrança ainda não configurada. Fale com a Brain.",

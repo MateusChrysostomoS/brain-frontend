@@ -64,6 +64,10 @@ export function checkoutErrorMessage(status: number, detail: string): string {
   if (status === 409 && detail === "payment_pending") {
     return "Há um pagamento aguardando confirmação. Conclua em Cobrança antes de contratar de novo.";
   }
+  // TASK-115 F1: the abandoned signup's own Stripe page was already paid; wait for it.
+  if (status === 409 && detail === "checkout_payment_processing") {
+    return "O pagamento que você começou no cadastro ainda está sendo confirmado. Aguarde alguns minutos e recarregue a página.";
+  }
   if (status === 403 && detail === "billing_role_required") {
     return "Só o responsável pela clínica pode contratar.";
   }
