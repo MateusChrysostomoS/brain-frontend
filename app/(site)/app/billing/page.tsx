@@ -5,6 +5,10 @@
 // 401 clearSession + /login. Shows the current plan/status/add-ons/limits from
 // GET /entitlements and a "Gerenciar assinatura" button that hands off to the
 // Stripe Billing Portal (POST /billing/portal).
+//
+// TASK-116: an account with two or more clinics gets a "Clínica" selector. Choosing one
+// RELOADS the page at `?vinculo=<id>`, so nothing of the previous clinic can survive;
+// the account shell opens that clinic before this page renders.
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -16,11 +20,13 @@ import {
   getEntitlements,
   ensureSession,
   getSession,
+  listPersonalMemberships,
   ManageApiError,
   type Entitlements,
   type Session,
 } from "@/lib/manage-api";
 import { billingLimitDisplay, billingPlanLabel, billingAddonLabel, humanizeBillingStatus } from "@/lib/billing-copy";
+import { billingClinicHref, canSeeBilling, readBillingClinics, type BillingClinic } from "@/lib/billing-clinics";
 import { PrecheckBillingSection } from "./_components/PrecheckBillingSection";
 import "../dashboard-shell.css";
 import "./billing.css";
@@ -36,6 +42,8 @@ export default function BillingPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [ent, setEnt] = useState<Entitlements | null>(null);
   const [session, setSession] = useState<Session | null>(null);
+  const [clinics, setClinics] = useState<BillingClinic[]>([]);
+  const [chosenClinic, setChosenClinic] = useState<string | null>(null);
 
   // --- "Gerenciar assinatura" (Stripe Billing Portal) handoff state ---
   const [portalPending, setPortalPending] = useState(false);
@@ -59,6 +67,9 @@ export default function BillingPage() {
         return;
       }
       setSession(current);
+      void readBillingClinics(current, listPersonalMemberships).then((list) => {
+        if (!cancelled) setClinics(list);
+      });
       getEntitlements(current)
         .then((e) => {
           setEnt(e);
@@ -105,6 +116,7 @@ export default function BillingPage() {
   }
 
   // --- Derived display values ---
+  const visible = Boolean(ent && session && canSeeBilling(session, ent));
   const statusVisual = ent ? humanizeBillingStatus(ent.status) : null;
   const planLabel = ent ? billingPlanLabel(ent.plan, ent.precheckPlan) : "";
   const activeAddons = ent
@@ -148,12 +160,43 @@ export default function BillingPage() {
               </div>
             </div>
 
+            {/* --- Clinic selector (two or more clinics only) --- */}
+            {clinics.length > 0 && session && (
+              <div className="clinic-switch">
+                <label htmlFor="billing-clinic">Ver a cobrança de qual clínica?</label>
+                {/* A button, not onChange: arrow keys on a closed select fire change. */}
+                <div className="clinic-switch-row">
+                  <select
+                    id="billing-clinic"
+                    value={chosenClinic ?? session.accountUserId}
+                    onChange={(e) => setChosenClinic(e.target.value)}
+                  >
+                    {clinics.map((c) => (
+                      <option key={c.userId} value={c.userId}>
+                        {c.clinicName}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    className="btn btn--outline btn--sm"
+                    disabled={!chosenClinic || chosenClinic === session.accountUserId}
+                    onClick={() => window.location.assign(billingClinicHref(chosenClinic ?? ""))}
+                  >
+                    Ver
+                  </button>
+                </div>
+              </div>
+            )}
+
             {/* --- Clinic / plan / status summary --- */}
             <div className="sub-summary">
               <div className="sub-summary-row">
                 <span className="sub-summary-label">Clínica</span>
                 <span className="sub-summary-value">{ent.clinicName || "—"}</span>
               </div>
+              {visible && (
+              <>
               <div className="sub-summary-row">
                 <span className="sub-summary-label">Plano</span>
                 <span className="sub-summary-value">{planLabel}</span>
@@ -165,7 +208,18 @@ export default function BillingPage() {
                   {statusVisual.label}
                 </span>
               </div>
+              </>
+              )}
             </div>
+
+            {!visible && (
+              <p className="muted clinic-no-billing">
+                Só quem é gestor desta clínica pode ver o plano e a cobrança dela.
+              </p>
+            )}
+
+            {visible && (
+            <>
 
             {/* --- Active add-ons --- */}
             <div className="sub-block">
@@ -242,6 +296,8 @@ export default function BillingPage() {
 
 
             </div>
+            </>
+            )}
           </section>
         </div>
       )}

@@ -25,6 +25,9 @@ TASK-093 (2026-11-24): rotas `/secretaria/cadastro` e `/secretaria/checkout/*` c
 WhatsApp da secretarIA escondido por `WHATSAPP_ENABLED` em `lib/whatsapp-flag.ts` (TASK-117, 2026-12-09, nada apagado): `docs/CHECKPOINT_TASK117_ESCONDER_WHATSAPP.md`.
 TASK-115 (2026-12-07): funil de compra (`/assinar`, `/app/planos`, cadastro genérico, aceite de privacidade após assinar, aba Cadastros no admin, planos secretarIA Mensal/Anual/combo) na branch `task/TASK-115-frontend-funnel`; LOCAL, sem push/deploy, portão `PRODUCT_LAUNCHED` ainda `false` (a virada fica em branch própria) — `docs/CHECKPOINT_TASK115_FUNIL_COMPRA.md`.
 
+TASK-116 (2026-12-09): seletor de clínica em Cobrança e entrada de conta com várias clínicas; LOCAL, sem push/deploy —
+`docs/CHECKPOINT_seletor_clinica_cobranca.md`.
+
 ## Prompts prontos para rodar
 
 Prompts de feature já roteirizados ficam em `TECH/BRAIN/z_prompts/` — convenção

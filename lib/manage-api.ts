@@ -102,6 +102,8 @@ export type Entitlements = {
   secretariaTier: string | null; // "basico" | null (single tier since the 2026-07-22 catalog collapse)
   addons: Record<string, boolean>;
   limits: Record<string, number>;
+  // Server rule of the payment routes for this caller; absent on an older brain-api.
+  canManageBilling?: boolean;
 };
 
 export type MeResponse = {
@@ -762,6 +764,7 @@ export type EntitlementResponse = {
   addons: Record<string, unknown>;
   limits: Record<string, unknown>;
   usage: Record<string, unknown>;
+  can_manage_billing?: boolean;
 };
 
 // Coerce the wire keysets defensively (the catalog guarantees full boolean/int
@@ -797,6 +800,7 @@ export async function getEntitlements(session: Session): Promise<Entitlements> {
     secretariaTier: data.secretaria_tier ?? null,
     addons: coerceAddons(data.addons),
     limits: coerceLimits(data.limits),
+    canManageBilling: data.can_manage_billing,
   };
 }
 

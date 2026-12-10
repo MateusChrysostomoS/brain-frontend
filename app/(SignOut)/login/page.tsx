@@ -11,7 +11,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 
-import { login, loginPersonalAccount, ManageApiError, selectPersonalClinic } from "@/lib/manage-api";
+import { listPersonalMemberships, login, loginPersonalAccount, ManageApiError, selectPersonalClinic } from "@/lib/manage-api";
+import { billingClinicHref, firstActiveClinic } from "@/lib/billing-clinics";
 import { loginClinicDestination, rememberClinicDestination } from "@/lib/new-clinic";
 import { plansDestination } from "@/lib/offer-routing";
 import { shouldUseLegacyLogin } from "@/lib/plans-access";
@@ -93,15 +94,23 @@ function LoginInner() {
         return;
       }
       if (search.get("conta") === "pessoal") {
-        const userId = search.get("vinculo");
-        if (!userId || !/^[0-9a-f-]{36}$/i.test(userId)) {
+        const asked = search.get("vinculo");
+        if (asked && !/^[0-9a-f-]{36}$/i.test(asked)) {
           setError("Volte ao portal e abra o plano da clínica que deseja gerenciar.");
           setLoading(false);
           return;
         }
         await loginPersonalAccount(email.trim(), password);
+        // TASK-116: no clinic named (the "mais de uma clínica" link) — open the first
+        // active one; the billing screen's selector shows it and switches.
+        const userId = asked ?? firstActiveClinic(await listPersonalMemberships());
+        if (!userId) {
+          setError("Sua conta não tem nenhuma clínica ativa no momento.");
+          setLoading(false);
+          return;
+        }
         await selectPersonalClinic(userId);
-        router.push(`/app/billing?${new URLSearchParams({ vinculo: userId })}`);
+        router.push(billingClinicHref(userId));
         return;
       }
       // login() authenticates against brain-api and persists the session.
@@ -136,7 +145,11 @@ function LoginInner() {
           Acesso à <em>sua clínica</em>.
         </>
       }
-      subtitle="Entre para acessar o portal da sua clínica."
+      subtitle={
+        search.get("conta") === "pessoal" && !search.get("vinculo")
+          ? "Entre com seu e-mail e senha. Depois você escolhe a clínica na tela de cobrança."
+          : "Entre para acessar o portal da sua clínica."
+      }
       error={error}
       success={success}
       belowCard={
@@ -207,6 +220,13 @@ function LoginInner() {
           )}
         </button>
       </form>
+      {/* TASK-116: the plain login refuses an account with two or more clinics. */}
+      {!creationDestination && !plansNext && search.get("conta") !== "pessoal" && (
+        <p className="login-help">
+          Tem mais de uma clínica?{" "}
+          <Link href="/login?conta=pessoal">Entre por aqui</Link>
+        </p>
+      )}
     </AuthShell>
   );
 }
