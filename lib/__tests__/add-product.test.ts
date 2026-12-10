@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   addProductErrorMessage,
+  precheckUpgradeErrorMessage,
   addProductReducer,
   decideCta,
   describeCharge,
@@ -131,6 +132,7 @@ describe("addProductErrorMessage / needsBillingPortal", () => {
     [409, "add_product_in_progress", "Já estamos processando a sua solicitação. Aguarde alguns segundos."],
     [502, "preview_unavailable", "Não foi possível calcular o valor agora. Tente novamente."],
     [503, "billing_not_configured", "Cobrança ainda não configurada. Fale com a Brain."],
+    [409, "subscription_shape_unsupported", "A sua assinatura só pode ser alterada pela nossa equipe. Fale com a Brain."],
     [0, "", "Não foi possível adicionar o produto agora. Tente novamente."],
     [500, "anything", "Não foi possível adicionar o produto agora. Tente novamente."],
   ])("%s %s", (status, detail, expected) => {
@@ -143,6 +145,20 @@ describe("addProductErrorMessage / needsBillingPortal", () => {
     expect(needsBillingPortal("subscription_past_due")).toBe(true);
     expect(needsBillingPortal("payment_failed")).toBe(false);
     expect(needsBillingPortal("")).toBe(false);
+  });
+});
+
+describe("precheckUpgradeErrorMessage", () => {
+  it.each([
+    [409, "subscription_shape_unsupported", "A sua assinatura só pode ser alterada pela nossa equipe. Fale com a Brain."],
+    [409, "already_on_plan", "Sua clínica já está no plano Avançado."],
+    [409, "no_active_subscription", "Sua clínica precisa de uma assinatura ativa para mudar de plano."],
+    [402, "payment_failed", "Confira a forma de pagamento da assinatura e tente novamente."],
+    [409, "payment_action_required", "Confira a forma de pagamento da assinatura e tente novamente."],
+    [422, "invalid_precheck_plan:x", "Não foi possível mudar de plano. Tente novamente."],
+    [0, "", "Não foi possível mudar de plano agora. Tente novamente."],
+  ])("%s %s", (status, detail, expected) => {
+    expect(precheckUpgradeErrorMessage(status, detail, "Avançado")).toBe(expected);
   });
 });
 
