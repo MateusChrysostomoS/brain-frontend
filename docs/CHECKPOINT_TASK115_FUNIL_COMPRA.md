@@ -252,3 +252,22 @@ Depois da retirada do WhatsApp da secretarIA (2026-12-09, decisão 2), também a
   em navegador local (landing, `/assinar`, wizard, `/app/planos` com uma e com várias clínicas, redirecionamentos abertos recusados, `return_to` do console, aba Cadastros) é a Task 11
   do plano, depois da revisão de segurança independente.
 - Compra real, preços reais do Stripe e entrega da cobrança por consulta marcada não foram tocados: pertencem aos Planos 2, 3 e 5.
+
+## 409 `subscription_shape_unsupported` (2026-12-10, branch `task/TASK-115-avisos`)
+
+A brain-api recusa mudar o PreCheck de uma assinatura com item anual (ou com agendamento / cliente
+divergente). `addProductErrorMessage` e `precheckUpgradeErrorMessage` (`lib/add-product.ts`) mostram
+"A sua assinatura só pode ser alterada pela nossa equipe. Fale com a Brain." no diálogo de adicionar e no
+upgrade de `/app/billing`. Visto no navegador contra uma API simulada (não contra a brain-api real).
+LOCAL, sem push/deploy.
+
+## Primeira cobrança não concluída (plano anual)
+
+Quando o banco recusa o cartão ou pede confirmação, `/app/billing` mostra o aviso "O pagamento ainda não
+foi concluído" com o prazo e o botão para a página da Stripe (`PendingPaymentNotice`,
+`lib/pending-payment.ts`, `getPendingPayment`). O aviso vem de `GET /billing/pending-payment` e some em
+qualquer falha. Vindo do checkout (`?checkout=success`, que `/app` agora preserva) a tela pergunta até
+10 vezes, porque o evento da Stripe pode atrasar. Nova compra nesse intervalo recebe `409 payment_pending`,
+com mensagem própria. **Exige o brain-api com essa rota**; sem ela o aviso simplesmente não aparece.
+
+Visto no navegador com uma API simulada local (computador e celular); não visto contra a Stripe real.

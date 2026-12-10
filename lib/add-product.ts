@@ -76,6 +76,10 @@ export function decideCta(ent: OwnedEntitlement | null, plan: string): CtaDecisi
 
 const GENERIC_ERROR = "Não foi possível adicionar o produto agora. Tente novamente.";
 
+// 409 `subscription_shape_unsupported`: brain-api will not change this subscription on its own
+// (yearly item, scheduled change or customer mismatch). Retrying never helps — the team does it.
+const TEAM_ONLY_MESSAGE = "A sua assinatura só pode ser alterada pela nossa equipe. Fale com a Brain.";
+
 // `detail` is ManageApiError.message — FastAPI's stable `detail` code.
 export function addProductErrorMessage(status: number, detail: string): string {
   switch (detail) {
@@ -108,9 +112,25 @@ export function addProductErrorMessage(status: number, detail: string): string {
       return "Não foi possível calcular o valor agora. Tente novamente.";
     case "billing_not_configured":
       return "Cobrança ainda não configurada. Fale com a Brain.";
+    case "subscription_shape_unsupported":
+      return TEAM_ONLY_MESSAGE;
     default:
       return status === 503 ? "Cobrança ainda não configurada. Fale com a Brain." : GENERIC_ERROR;
   }
+}
+
+// The PreCheck tier upgrade (POST /billing/precheck/upgrade) has its own wording.
+export function precheckUpgradeErrorMessage(status: number, detail: string, targetLabel: string): string {
+  if (status === 409 && detail === "already_on_plan") return `Sua clínica já está no plano ${targetLabel}.`;
+  if (status === 409 && detail === "no_active_subscription") {
+    return "Sua clínica precisa de uma assinatura ativa para mudar de plano.";
+  }
+  if (status === 409 && detail === "subscription_shape_unsupported") return TEAM_ONLY_MESSAGE;
+  if (status === 402 || detail === "payment_action_required") {
+    return "Confira a forma de pagamento da assinatura e tente novamente.";
+  }
+  if (status === 422) return "Não foi possível mudar de plano. Tente novamente.";
+  return "Não foi possível mudar de plano agora. Tente novamente.";
 }
 
 // Refusals the customer fixes in the Stripe Billing Portal (card, 3-D Secure, overdue invoice).

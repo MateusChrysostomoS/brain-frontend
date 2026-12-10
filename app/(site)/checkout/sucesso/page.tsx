@@ -298,6 +298,10 @@ function renderView(
             Algo deu errado ao ativar sua conta. Fale com a nossa equipe
             informando o e-mail usado na compra — vamos resolver rapidamente.
           </p>
+          <p className="muted mt-s">
+            Se você recebeu um e-mail da Brain para concluir o pagamento, use o link dele em até 23
+            horas.
+          </p>
           <div className="checkout-actions">
             <Link href="/#contato" className="btn btn--primary">
               Falar com a Brain

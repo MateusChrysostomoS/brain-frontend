@@ -33,6 +33,7 @@ import {
 } from "@/lib/manage-api";
 import { formatBRLFromCents } from "@/lib/currency";
 import { billingPlanLabel } from "@/lib/billing-copy";
+import { precheckUpgradeErrorMessage } from "@/lib/add-product";
 import { clearSession, isSessionExpired } from "../../../_components/usePortalGuard";
 import { BrandIcon } from "../../../_components/BrandIcon";
 import { pluralize } from "../../_components/format";
@@ -166,17 +167,7 @@ export function PrecheckBillingSection({ session }: PrecheckBillingSectionProps)
       if (handleSessionExpiry(e)) return;
       const status = e instanceof ManageApiError ? e.status : 0;
       const detail = e instanceof ManageApiError ? e.message : "";
-      if (status === 409 && detail === "already_on_plan") {
-        setUpgradeError(`Sua clínica já está no plano ${targetLabel}.`);
-      } else if (status === 409 && detail === "no_active_subscription") {
-        setUpgradeError("Sua clínica precisa de uma assinatura ativa para mudar de plano.");
-      } else if (status === 402 || detail === "payment_action_required") {
-        setUpgradeError("Confira a forma de pagamento da assinatura e tente novamente.");
-      } else if (status === 422) {
-        setUpgradeError("Não foi possível mudar de plano. Tente novamente.");
-      } else {
-        setUpgradeError("Não foi possível mudar de plano agora. Tente novamente.");
-      }
+      setUpgradeError(precheckUpgradeErrorMessage(status, detail, targetLabel));
     } finally {
       setUpgradePending(false);
     }

@@ -27,6 +27,7 @@ import {
 } from "@/lib/manage-api";
 import { billingLimitDisplay, billingPlanLabel, billingAddonLabel, humanizeBillingStatus } from "@/lib/billing-copy";
 import { billingClinicHref, canSeeBilling, readBillingClinics, type BillingClinic } from "@/lib/billing-clinics";
+import { PendingPaymentNotice } from "./_components/PendingPaymentNotice";
 import { PrecheckBillingSection } from "./_components/PrecheckBillingSection";
 import "../dashboard-shell.css";
 import "./billing.css";
@@ -188,6 +189,7 @@ export default function BillingPage() {
                 </div>
               </div>
             )}
+            {session && <PendingPaymentNotice session={session} />}
 
             {/* --- Clinic / plan / status summary --- */}
             <div className="sub-summary">

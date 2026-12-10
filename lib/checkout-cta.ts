@@ -60,6 +60,10 @@ export function checkoutErrorMessage(status: number, detail: string): string {
   if (status === 409 && detail === "has_active_subscription") {
     return "Sua clínica já tem uma assinatura ativa. Recarregue a página para adicionar outro produto a ela.";
   }
+  // TASK-115: a first charge is still waiting; a second purchase could charge twice.
+  if (status === 409 && detail === "payment_pending") {
+    return "Há um pagamento aguardando confirmação. Conclua em Cobrança antes de contratar de novo.";
+  }
   if (status === 403 && detail === "billing_role_required") {
     return "Só o responsável pela clínica pode contratar.";
   }
