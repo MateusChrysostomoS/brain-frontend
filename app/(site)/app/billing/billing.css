@@ -29,6 +29,25 @@
   color: var(--ink);
 }
 
+/* First charge not completed (PendingPaymentNotice): above everything else. */
+.pending-payment {
+  margin: 16px 0 4px;
+  padding: 16px;
+  border: 1px solid var(--al-amber-bd);
+  border-radius: 12px;
+  background: var(--al-amber-bg);
+  color: var(--al-amber-ink);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.pending-payment p {
+  margin: 0 0 10px;
+}
+.pending-payment-title {
+  font-weight: 700;
+  font-size: 15px;
+}
+
 /* A section within the panel (add-ons, limits, actions). */
 .sub-block {
   margin-top: 26px;

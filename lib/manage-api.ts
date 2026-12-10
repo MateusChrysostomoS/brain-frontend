@@ -30,6 +30,7 @@
 //   POST /auth/password-reset/confirm -> { detail }; 400 invalid token, 422 weak password (confirmPasswordReset)
 
 // inbound-leads.ts imports only types from this module, so there is no runtime cycle.
+import type { PendingPayment } from "./pending-payment";
 import { inboundLeadsQuery } from "./inbound-leads";
 
 // ---------------------------------------------------------------------------
@@ -1134,6 +1135,27 @@ export async function createPortalSession(session: Session): Promise<string> {
     session.token,
   );
   return data.url;
+}
+
+// GET /billing/pending-payment (tenant JWT) -> { pending: { url, expires_at } | null }:
+// Stripe's page of a first charge that was not completed (TASK-115). Optional fetch:
+// resolves null on ANY failure, so it can never break /app/billing.
+export async function getPendingPayment(session: Session): Promise<PendingPayment | null> {
+  try {
+    const data = await manageFetch<{ pending?: { url?: unknown; expires_at?: unknown } | null }>(
+      "/billing/pending-payment",
+      {},
+      session.token,
+    );
+    const url = data.pending?.url;
+    const expiresAt = data.pending?.expires_at;
+    if (typeof url !== "string" || typeof expiresAt !== "string" || !url.startsWith("https://")) {
+      return null;
+    }
+    return { url, expiresAt };
+  } catch {
+    return null;
+  }
 }
 
 // POST /billing/privacy-acceptance (tenant JWT) { version } -> 204. Records which
