@@ -1,27 +1,28 @@
 // plans.ts — resolves the `?plan=` / `?catalog=` query params the /cadastro
-// wizard is opened with (see PlanCheckoutCta, which now navigates here instead
-// of opening its inline modal for anonymous visitors). Display-only labels;
+// wizard is opened with (anonymous buyers reach it from /assinar's "Não" answer,
+// links built by offer-routing.ts accountGateRoutes; /assinar reads the same
+// params through resolvePlan to show the chosen plan). Display-only labels;
 // the commercial source of truth stays brain-api's catalog (services/catalog.py).
 
 import type { CatalogPlanId } from "@/lib/manage-api";
-import { WHATSAPP_ENABLED } from "@/lib/whatsapp-flag";
+import { isOfferPlanId, parseOffer, type OfferPlanId } from "@/lib/offer-routing";
 import { PRICING, type PricingPlan } from "../../_lib/pricing";
 import { isPurchaseGated } from "../../_lib/launch";
 
-// Plans this wizard can actually check out. Deliberately excludes the combo
-// (`complete_clinic_combo`, catalogIds: null in _lib/pricing.ts) — Phase 2
-// (PreCheck/combo Stripe Prices) is out of scope, so combo stays unpurchasable
-// even if a stray `?plan=complete_clinic_combo` link is ever created.
+// Plans this wizard can actually check out. The secretarIA ones, the combo
+// included, are still subject to the launch gate (_lib/launch.ts), which the
+// pages apply before showing the wizard.
 //
 // PreCheck is now three purchasable tiers (precheck_start/precheck_basic/
 // precheck_advanced, 2026-09-03) — see resolvePlan below for the
 // `?plan=precheck` backward-compat mapping.
-const PURCHASABLE_PLANS: Record<string, { label: string; tagline: string }> = {
+//
+// Keyed by OfferPlanId so tsc keeps it in lockstep with the offer allow-list
+// (lib/offer-routing.ts). Never index it with a raw URL value: parseOffer first.
+const PURCHASABLE_PLANS: Record<OfferPlanId, { label: string; tagline: string }> = {
   precheck_start: {
     label: "PreCheck Start",
-    tagline: WHATSAPP_ENABLED
-      ? "Cota mensal de pré-consultas no WhatsApp"
-      : "Cota mensal de pré-consultas",
+    tagline: "Cota mensal de pré-consultas",
   },
   precheck_basic: {
     label: "PreCheck Basic",
@@ -29,15 +30,19 @@ const PURCHASABLE_PLANS: Record<string, { label: string; tagline: string }> = {
   },
   precheck_advanced: {
     label: "PreCheck Advanced",
-    tagline: WHATSAPP_ENABLED
-      ? "Cota mensal maior de pré-consultas no WhatsApp"
-      : "Cota mensal maior de pré-consultas",
+    tagline: "Cota mensal maior de pré-consultas",
   },
   secretaria_basico: {
-    label: "secretarIA Básico",
-    tagline: WHATSAPP_ENABLED
-      ? "Converse e agende no WhatsApp — pague só pelo que usar"
-      : "Converse e agende no chat da clínica — pague só pelo que usar",
+    label: PRICING.secretaria.name,
+    tagline: PRICING.secretaria.tagline,
+  },
+  secretaria_anual: {
+    label: PRICING.secretariaAnual.name,
+    tagline: PRICING.secretariaAnual.tagline,
+  },
+  complete_clinic_combo: {
+    label: PRICING.combo.name,
+    tagline: PRICING.combo.tagline,
   },
 };
 
@@ -50,48 +55,42 @@ export type ResolvedPlan = {
 
 // Resolves the plan + catalog_ids to submit from the wizard's query params.
 // Returns null when `plan` is missing or not a known purchasable id — the page
-// shows an inline error instead of guessing.
+// shows an inline error instead of guessing. The allow-listing (legacy
+// `?plan=precheck` alias, unknown catalog ids dropped, plan prepended, max 4)
+// is parseOffer's; this only adds the display labels.
 export function resolvePlan(searchParams: URLSearchParams): ResolvedPlan | null {
-  const rawPlanId = searchParams.get("plan");
-  if (!rawPlanId) return null;
-  // Backward-compat: a stale marketing link/bookmark may still carry the
-  // legacy bare "precheck" id — treat it as the current entry-level tier.
-  const planId = rawPlanId === "precheck" ? "precheck_basic" : rawPlanId;
-  const meta = PURCHASABLE_PLANS[planId];
-  if (!meta) return null;
-
-  const catalogParam = searchParams.get("catalog");
-  const catalogIds = catalogParam
-    ? catalogParam.split(",").map((s) => s.trim()).filter(Boolean)
-    : [planId];
-
-  return { planId, label: meta.label, tagline: meta.tagline, catalogIds };
+  const offer = parseOffer(searchParams);
+  if (!offer) return null;
+  const meta = PURCHASABLE_PLANS[offer.plan];
+  return { planId: offer.plan, label: meta.label, tagline: meta.tagline, catalogIds: offer.catalogIds };
 }
 
 // ── Escolha de plano dentro da família (passo `plan` do wizard) ──────────────
 
 // Preço/bullets por id de plano, derivados de PRICING em vez de redigitados: a
 // vitrine e o wizard têm de prometer a MESMA coisa. `catalogIds[0]` é o id do
-// plano em toda entrada que tem checkout ligado (o combo tem `null` e cai fora).
+// plano em toda entrada que tem checkout ligado.
 const PRICING_BY_PLAN_ID: Record<string, PricingPlan> = Object.fromEntries(
   Object.values(PRICING)
     .filter((p) => (p.catalogIds?.length ?? 0) > 0)
     .map((p) => [p.catalogIds![0], p]),
 );
 
-// Trocas legítimas: planos que são alternativas comerciais entre si, do MESMO
-// produto. Hoje só o PreCheck tem faixas (três, desde 2026-09-03); secretarIA
-// tem uma única e por isso não vira escolha (uma lista de um item não é uma
-// decisão, é um obstáculo). A ordem aqui é a que o passo de escolha renderiza:
-// da menor cota para a maior, igual à vitrine.
+// Legitimate swaps: plans that are commercial alternatives to each other within
+// the SAME product. PreCheck has three tiers (since 2026-09-03); secretarIA has
+// one plan paid monthly or yearly (TASK-115). The combo belongs to no family: it
+// bundles two products rather than being an alternative inside one. The order
+// here is the order the choice step renders, matching the storefront: smallest
+// quota first, and monthly before yearly.
 //
 // Por que a escolha vive AQUI, antes do primeiro card, e não depois:
 // `PATCH /public/signup-intents/{id}` recusa mudança de plano com
 // `plan_change_not_allowed` (brain-api services/signup.py::update_intent_catalog).
 // O plano viaja no POST que CRIA a conta — este é o último instante em que ele
 // ainda pode mudar sem apagar e refazer o cadastro.
-const PLAN_FAMILIES: readonly (readonly string[])[] = [
+const PLAN_FAMILIES: readonly (readonly OfferPlanId[])[] = [
   ["precheck_start", "precheck_basic", "precheck_advanced"],
+  ["secretaria_basico", "secretaria_anual"],
 ];
 
 // Um plano oferecível no passo de escolha: o ResolvedPlan que o wizard usaria,
@@ -100,6 +99,10 @@ export type PlanChoice = ResolvedPlan & {
   amount: string;
   unit: string;
   features: string[];
+  // A charge on top of `amount` and the saving of a longer interval, when the
+  // plan has them (see PricingPlan): the buyer has to see both next to the price.
+  usageNote?: string;
+  discountNote?: string;
 };
 
 // As alternativas que o passo de escolha deve mostrar para `plan`.
@@ -111,11 +114,11 @@ export type PlanChoice = ResolvedPlan & {
 // oferece add-ons hoje, mas perder um `?catalog=` em silêncio ao trocar de faixa
 // seria uma cobrança a menos que ninguém veria.
 export function planChoices(incoming: ResolvedPlan): PlanChoice[] {
-  const familia = PLAN_FAMILIES.find((f) => f.includes(incoming.planId));
+  const familia = PLAN_FAMILIES.find((f) => (f as readonly string[]).includes(incoming.planId));
   if (!familia) return [];
 
   const addons = incoming.catalogIds.filter(
-    (id) => id !== incoming.planId && !(id in PURCHASABLE_PLANS),
+    (id) => id !== incoming.planId && !isOfferPlanId(id),
   );
 
   const opcoes = familia.flatMap((planId) => {
@@ -133,6 +136,8 @@ export function planChoices(incoming: ResolvedPlan): PlanChoice[] {
         amount: preco.amount,
         unit: preco.unit,
         features: preco.features,
+        usageNote: preco.usageNote,
+        discountNote: preco.discountNote,
       },
     ];
   });
@@ -141,10 +146,8 @@ export function planChoices(incoming: ResolvedPlan): PlanChoice[] {
 }
 
 // True for any PreCheck plan variant (precheck_basic, precheck_advanced, and —
-// defensively — the legacy bare "precheck" id). PreCheck has no WhatsApp/Meta
-// eligibility questionnaire to answer: that flow exists only to gate
-// secretarIA's WhatsApp Coexistence requirement, so CadastroWizard and
-// SummaryStep both use this to skip/hide it for a PreCheck purchase.
+// defensively — the legacy bare "precheck" id). PlanStep uses it to pick the
+// PreCheck or the secretarIA heading for the plan choices.
 export function isPrecheckPlan(plan: ResolvedPlan): boolean {
   return plan.planId.startsWith("precheck");
 }

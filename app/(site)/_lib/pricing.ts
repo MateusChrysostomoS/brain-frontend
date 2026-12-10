@@ -9,6 +9,10 @@
 // a falha que o cliente descobre no extrato, não na tela. Tabela de 2026-09-03:
 // precheck_start R$ 119,99 · precheck_basic R$ 209,99 · precheck_advanced
 // R$ 599,99 (mensais, BRL).
+// secretarIA offers (TASK-115, 2026-12-07, BRL): secretaria_basico R$ 149,99 a
+// month · secretaria_anual R$ 1.498,89 a year · complete_clinic_combo R$ 339,99
+// a month. Each of the three also bills R$ 5 per appointment booked by
+// secretarIA, monthly.
 
 // ── Cota mensal de pré-consultas por faixa do PreCheck ──────────────────────
 //
@@ -34,11 +38,19 @@
 // já é 50, então esta faixa nasce alinhada sem env var nova.
 export const PRECHECK_QUOTA = { start: 50, basic: 100, advanced: 300 } as const;
 
+// The per-booking fee that every secretarIA-bearing offer charges on top of its
+// fixed price.
+export const SECRETARIA_USAGE_NOTE = "+ R$ 5 por consulta marcada pela secretarIA";
+
+// Yearly versus twelve monthly payments: 12 x 149,99 - 1.498,89 = 300,99.
+export const ANNUAL_DISCOUNT_NOTE = "mais de R$ 300 de desconto";
+
 export type PricingPlanKey =
   | "precheckStart"
   | "precheck"
   | "precheckAdvanced"
   | "secretaria"
+  | "secretariaAnual"
   | "combo";
 
 export type PricingPlan = {
@@ -51,9 +63,13 @@ export type PricingPlan = {
   // Duplicar a promessa comercial em dois arquivos é exatamente como a vitrine e
   // o checkout passam a dizer coisas diferentes sobre o que o médico compra.
   features: string[];
+  // Charge on top of `amount`, shown with the price.
+  usageNote?: string;
+  // Savings highlight for a longer billing interval.
+  discountNote?: string;
   // Catalog ids sent as `catalog_ids` on the public self-service signup intent
   // (POST /public/signup-intents). `null` means self-service checkout isn't
-  // wired for this plan yet (combo has no Stripe Price configured).
+  // wired for the plan.
   catalogIds: string[] | null;
 };
 
@@ -114,16 +130,15 @@ export const PRICING: Record<PricingPlanKey, PricingPlan> = {
     catalogIds: ["precheck_advanced"],
   },
   secretaria: {
-    name: "Plano secretarIA",
-    // Not "no WhatsApp": the channel today is the clinic's own chat (Portal
-    // Brain); WhatsApp is still pending Meta approval. Taglines are read only by
-    // the marketing pricing section (/cadastro has its own copy in plans.ts).
+    name: "secretarIA Mensal",
+    // The channel today is the clinic's own chat (Portal Brain). WhatsApp does not work
+    // yet (owner, 2026-12-09), so the tagline and the features never name it; the only
+    // allowed wording is "WhatsApp em breve". The /cadastro wizard reads this name and
+    // tagline too (cadastro/lib/plans.ts).
     tagline: "Secretária virtual da clínica",
-    // secretarIA is fully metered — no flat/anchor monthly fee (2026-07-22 catalog
-    // collapse). Billed on active professionals, billable patients, and reminders
-    // sent outside the WhatsApp 24h window, so there is no single "R$ X/mês" to show.
-    amount: "Pague pelo uso",
-    unit: "profissionais, pacientes e lembretes",
+    amount: "R$ 149,99",
+    unit: "/mês",
+    usageNote: SECRETARIA_USAGE_NOTE,
     features: [
       "Respostas com o seu contexto",
       "Agendar, cancelar e remarcar",
@@ -131,23 +146,37 @@ export const PRICING: Record<PricingPlanKey, PricingPlan> = {
       "Painel da secretarIA",
     ],
     // Must match the plan the deployed STRIPE_PRICE_MAP actually prices and the
-    // authenticated CTA's plan prop in page.tsx.
+    // authenticated CTA's plan prop in components/landing/Pricing.tsx.
     catalogIds: ["secretaria_basico"],
   },
-  combo: {
-    // secretarIA no longer has a flat monthly fee (see above), so this can't be a
-    // plain sum of the two plans anymore. Self-service checkout isn't wired for the
-    // combo (catalogIds: null below) — framed as "sob consulta" instead of stale math.
-    name: "Brain Completo",
-    tagline: "secretarIA + PreCheck",
-    amount: "Sob consulta",
-    unit: "PreCheck fixo + secretarIA por uso",
+  // The monthly plan paid once a year. The per-appointment fee stays monthly.
+  secretariaAnual: {
+    name: "secretarIA Anual",
+    tagline: "O mesmo plano, pago por ano",
+    amount: "R$ 1.498,89",
+    unit: "/ano",
+    usageNote: SECRETARIA_USAGE_NOTE,
+    discountNote: ANNUAL_DISCOUNT_NOTE,
     features: [
-      "Tudo do PreCheck",
-      "Tudo da secretarIA",
-      "Os dois produtos integrados",
-      "Implantação assistida",
+      "Tudo da secretarIA Mensal",
+      "Um pagamento por ano",
+      "Consultas marcadas cobradas mês a mês",
     ],
-    catalogIds: null,
+    catalogIds: ["secretaria_anual"],
+  },
+  // Both products on one monthly price. Its PreCheck side is the Basic tier, so
+  // the quota comes from PRECHECK_QUOTA like the standalone card's.
+  combo: {
+    name: "PreCheck + secretarIA",
+    tagline: "secretarIA + PreCheck Basic",
+    amount: "R$ 339,99",
+    unit: "/mês",
+    usageNote: SECRETARIA_USAGE_NOTE,
+    features: [
+      "Tudo da secretarIA Mensal",
+      `PreCheck Basic: ${PRECHECK_QUOTA.basic} pré-consultas por mês`,
+      "Os dois produtos integrados",
+    ],
+    catalogIds: ["complete_clinic_combo"],
   },
 };

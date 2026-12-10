@@ -563,6 +563,22 @@ describe("billing", () => {
   });
 });
 
+describe("acceptPrivacyPolicy", () => {
+  it("POSTs the version to /billing/privacy-acceptance with the bearer and resolves on 204", async () => {
+    const session = makeSession({ token: "tok1" });
+    fetchMock.mockResolvedValueOnce(mockResponse(204, null));
+
+    await expect(api.acceptPrivacyPolicy(session, "2026-12-07")).resolves.toBeUndefined();
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const call = fetchMock.mock.calls[0];
+    expect(call[0]).toBe("/billing/privacy-acceptance");
+    expect(call[1].method).toBe("POST");
+    expect(call[1].headers.Authorization).toBe("Bearer tok1");
+    expect(call[1].body).toBe('{"version":"2026-12-07"}');
+  });
+});
+
 // ---------------------------------------------------------------------------
 // PreCheck billing — usage/top-up/upgrade (Feature: PreCheck billing portal)
 // ---------------------------------------------------------------------------
@@ -727,35 +743,35 @@ describe("upgradePrecheckPlan", () => {
 });
 
 // ---------------------------------------------------------------------------
-// catalogRequiresWhatsappCoexistence — truth table backing the pre-checkout
-// disclosure's PreCheck-only exclusion (CheckoutTrialNotice)
+// catalogIncludesSecretaria — truth table for "does this purchase carry the
+// secretarIA?" (launch gate, signup route, per-appointment charge line)
 // ---------------------------------------------------------------------------
 
-describe("catalogRequiresWhatsappCoexistence", () => {
-  it("PreCheck-only catalog -> false (no secretarIA, no Coexistence promise)", () => {
-    expect(api.catalogRequiresWhatsappCoexistence(["precheck"])).toBe(false);
+describe("catalogIncludesSecretaria", () => {
+  it("PreCheck-only catalog -> false (no secretarIA)", () => {
+    expect(api.catalogIncludesSecretaria(["precheck"])).toBe(false);
   });
 
   it("any secretaria_* plan id -> true", () => {
-    expect(api.catalogRequiresWhatsappCoexistence(["secretaria_basico"])).toBe(true);
+    expect(api.catalogIncludesSecretaria(["secretaria_basico"])).toBe(true);
     // Prefix-based (id.startsWith("secretaria")), not a fixed-list lookup — proven with
     // a non-real id so this doesn't silently pass only because "basico" is the one real id.
-    expect(api.catalogRequiresWhatsappCoexistence(["secretaria_anything"])).toBe(true);
+    expect(api.catalogIncludesSecretaria(["secretaria_anything"])).toBe(true);
   });
 
   it("complete_clinic_combo -> true", () => {
-    expect(api.catalogRequiresWhatsappCoexistence(["complete_clinic_combo"])).toBe(true);
+    expect(api.catalogIncludesSecretaria(["complete_clinic_combo"])).toBe(true);
   });
 
   it("mixed list matches if ANY id qualifies", () => {
     expect(
-      api.catalogRequiresWhatsappCoexistence(["precheck", "secretaria_basico"]),
+      api.catalogIncludesSecretaria(["precheck", "secretaria_basico"]),
     ).toBe(true);
   });
 
   it("empty list or unrelated ids -> false", () => {
-    expect(api.catalogRequiresWhatsappCoexistence([])).toBe(false);
-    expect(api.catalogRequiresWhatsappCoexistence(["reactivation_pack"])).toBe(false);
+    expect(api.catalogIncludesSecretaria([])).toBe(false);
+    expect(api.catalogIncludesSecretaria(["reactivation_pack"])).toBe(false);
   });
 });
 
@@ -792,45 +808,8 @@ describe("getSecretariaHubToken", () => {
 // Self-service cold signup (public, unauthenticated) — CONTRACTS §14
 // ---------------------------------------------------------------------------
 
-describe("getCheckoutTrialDays", () => {
-  it("18a. 200 with a valid trial_period_days resolves the number, unauthenticated", async () => {
-    fetchMock.mockResolvedValueOnce(mockResponse(200, { trial_period_days: 75 }));
-
-    const result = await api.getCheckoutTrialDays();
-
-    expect(result).toBe(75);
-    const call = fetchMock.mock.calls[0];
-    expect(call[0]).toBe("/public/checkout-config");
-    expect(call[1].headers.Authorization).toBeUndefined();
-  });
-
-  it("18b. non-200 response resolves null instead of throwing", async () => {
-    fetchMock.mockResolvedValueOnce(mockResponse(500, { detail: "server_error" }));
-
-    await expect(api.getCheckoutTrialDays()).resolves.toBeNull();
-  });
-
-  it("18c. malformed body (non-numeric trial_period_days) resolves null", async () => {
-    fetchMock.mockResolvedValueOnce(mockResponse(200, { trial_period_days: "75" }));
-
-    await expect(api.getCheckoutTrialDays()).resolves.toBeNull();
-  });
-
-  it("18d. network failure resolves null instead of rejecting", async () => {
-    fetchMock.mockRejectedValueOnce(new Error("network down"));
-
-    await expect(api.getCheckoutTrialDays()).resolves.toBeNull();
-  });
-
-  it("18e. trial_period_days === 0 resolves 0 (caller renders nothing, not a fetch failure)", async () => {
-    fetchMock.mockResolvedValueOnce(mockResponse(200, { trial_period_days: 0 }));
-
-    await expect(api.getCheckoutTrialDays()).resolves.toBe(0);
-  });
-});
-
 describe("getCheckoutConfig", () => {
-  it("resolves trial_period_days + addons, unauthenticated", async () => {
+  it("resolves the add-ons list only, unauthenticated (the legacy trial field is not surfaced)", async () => {
     fetchMock.mockResolvedValueOnce(
       mockResponse(200, {
         trial_period_days: 30,
@@ -844,7 +823,6 @@ describe("getCheckoutConfig", () => {
     const result = await api.getCheckoutConfig();
 
     expect(result).toEqual({
-      trial_period_days: 30,
       addons: [
         { id: "analytics_bi_advanced", available: true },
         { id: "pix_deposit", available: false },
@@ -860,7 +838,7 @@ describe("getCheckoutConfig", () => {
 
     const result = await api.getCheckoutConfig();
 
-    expect(result).toEqual({ trial_period_days: 30, addons: [] });
+    expect(result).toEqual({ addons: [] });
   });
 
   it("malformed addon entries are dropped, valid ones kept", async () => {
@@ -880,7 +858,6 @@ describe("getCheckoutConfig", () => {
     const result = await api.getCheckoutConfig();
 
     expect(result).toEqual({
-      trial_period_days: 30,
       addons: [{ id: "pix_deposit", available: true }],
     });
   });
@@ -897,12 +874,19 @@ describe("getCheckoutConfig", () => {
     await expect(api.getCheckoutConfig()).resolves.toBeNull();
   });
 
-  it("malformed trial_period_days resolves null even when addons is well-formed", async () => {
+  it.each([
+    ["absent", {}],
+    ["null", { trial_period_days: null }],
+    ["non-numeric", { trial_period_days: "75" }],
+    ["zero", { trial_period_days: 0 }],
+  ])("a %s legacy trial_period_days never fails the call (the add-ons survive)", async (_label, extra) => {
     fetchMock.mockResolvedValueOnce(
-      mockResponse(200, { trial_period_days: null, addons: [{ id: "pix_deposit", available: true }] }),
+      mockResponse(200, { ...extra, addons: [{ id: "analytics_bi_advanced", available: true }] }),
     );
 
-    await expect(api.getCheckoutConfig()).resolves.toBeNull();
+    await expect(api.getCheckoutConfig()).resolves.toEqual({
+      addons: [{ id: "analytics_bi_advanced", available: true }],
+    });
   });
 });
 
@@ -1042,29 +1026,6 @@ describe("updateSignupIntentCatalog", () => {
       api.updateSignupIntentCatalog("intent-1", ["not-a-real-addon"]),
       422,
     );
-  });
-});
-
-describe("attachSignupIntake", () => {
-  it("posts the intake authenticated to /doctor/onboarding/intake (204)", async () => {
-    const session = makeSession({ token: "tok1" });
-    fetchMock.mockResolvedValueOnce(mockResponse(204, {}));
-
-    await api.attachSignupIntake(session, {
-      whatsapp_usage: "business_recent",
-      prior_api: "no",
-      fb_page: "yes_admin",
-    });
-
-    const call = fetchMock.mock.calls[0];
-    expect(call[0]).toBe("/doctor/onboarding/intake");
-    expect(call[1].method).toBe("POST");
-    expect(call[1].headers.Authorization).toBe("Bearer tok1");
-    expect(JSON.parse(call[1].body)).toEqual({
-      whatsapp_usage: "business_recent",
-      prior_api: "no",
-      fb_page: "yes_admin",
-    });
   });
 });
 
@@ -1492,104 +1453,6 @@ describe("createSecretaryInvite", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Activation test window — /app/reativar (Task 2)
-// ---------------------------------------------------------------------------
-
-describe("getTestWindow", () => {
-  it("GETs /doctor/onboarding/test-window authenticated and passes the shape through", async () => {
-    const session = makeSession({ token: "tok1" });
-    const body = {
-      applicable: true,
-      days_total: 14,
-      started_at: "2026-07-10T12:00:00Z",
-      deadline_at: "2026-07-24T12:00:00Z",
-      onboarding_state: "aquecimento",
-      connected_at: null,
-      expired: false,
-      notified: false,
-      subscription_status: "trialing",
-      can_restart: false,
-    };
-    fetchMock.mockResolvedValueOnce(mockResponse(200, body));
-
-    const result = await api.getTestWindow(session);
-
-    expect(result).toEqual(body);
-    const call = fetchMock.mock.calls[0];
-    expect(call[0]).toBe("/doctor/onboarding/test-window");
-    expect(call[1].headers.Authorization).toBe("Bearer tok1");
-  });
-
-  it("applicable=false (e.g. PreCheck-only plan)", async () => {
-    const session = makeSession({ token: "tok1" });
-    fetchMock.mockResolvedValueOnce(
-      mockResponse(200, {
-        applicable: false,
-        days_total: 0,
-        started_at: null,
-        deadline_at: null,
-        onboarding_state: "ativo",
-        connected_at: null,
-        expired: false,
-        notified: false,
-        subscription_status: "active",
-        can_restart: false,
-      }),
-    );
-
-    const result = await api.getTestWindow(session);
-    expect(result.applicable).toBe(false);
-  });
-});
-
-describe("restartTestWindow", () => {
-  it("POSTs the restart, authenticated, and resolves the new deadline + payment_method_present", async () => {
-    const session = makeSession({ token: "tok1" });
-    fetchMock.mockResolvedValueOnce(
-      mockResponse(200, {
-        restarted: true,
-        deadline_at: "2026-08-05T12:00:00Z",
-        payment_method_present: false,
-      }),
-    );
-
-    const result = await api.restartTestWindow(session);
-
-    expect(result).toEqual({
-      restarted: true,
-      deadline_at: "2026-08-05T12:00:00Z",
-      payment_method_present: false,
-    });
-    const call = fetchMock.mock.calls[0];
-    expect(call[0]).toBe("/doctor/onboarding/test-window/restart");
-    expect(call[1].method).toBe("POST");
-    expect(call[1].headers.Authorization).toBe("Bearer tok1");
-  });
-
-  it("409 checkout_required -> ManageApiError 409 (caller routes to /app/billing)", async () => {
-    const session = makeSession({ token: "tok1" });
-    fetchMock.mockResolvedValueOnce(
-      mockResponse(409, { detail: "checkout_required" }),
-    );
-
-    await expectManageError(api.restartTestWindow(session), 409, "checkout_required");
-  });
-
-  it("409 test_window_not_applicable -> ManageApiError 409", async () => {
-    const session = makeSession({ token: "tok1" });
-    fetchMock.mockResolvedValueOnce(
-      mockResponse(409, { detail: "test_window_not_applicable" }),
-    );
-
-    await expectManageError(
-      api.restartTestWindow(session),
-      409,
-      "test_window_not_applicable",
-    );
-  });
-});
-
-// ---------------------------------------------------------------------------
 // submitLaunchWaitlist — the pre-launch buy gate's lead capture. Unauthenticated
 // (no Authorization header must ever be attached) and the ONLY network call the
 // gated pricing page makes, so its failure mode matters: the modal keeps the
@@ -1795,5 +1658,65 @@ describe("no session credential reaches a store page scripts can read", () => {
     ]) {
       expect(src).not.toContain(write);
     }
+  });
+});
+
+describe("listPersonalMemberships", () => {
+  it("lists the account's clinics with the personal proof and maps the wire", async () => {
+    fetchMock.mockResolvedValueOnce(
+      mockResponse(200, { account_token: "acct", email: "person@example.com", name: "Person" }),
+    );
+    await api.loginPersonalAccount("person@example.com", "Password123");
+
+    fetchMock.mockResolvedValueOnce(
+      mockResponse(200, [
+        { user_id: "u1", tenant_id: "t1", clinic_name: "Clínica A", status: "active" },
+      ]),
+    );
+    const memberships = await api.listPersonalMemberships();
+
+    expect(memberships).toEqual([
+      { userId: "u1", tenantId: "t1", clinicName: "Clínica A", status: "active" },
+    ]);
+    const call = fetchMock.mock.calls[1];
+    expect(call[0]).toBe("/auth/account/memberships");
+    expect(call[1].headers.Authorization).toBe("Bearer acct");
+  });
+});
+
+describe("admin inbound leads", () => {
+  const admin = () => makeSession({ token: "admtok", role: "admin", tenantId: "" });
+
+  it("lists with the filters in the query and the admin bearer", async () => {
+    fetchMock.mockResolvedValueOnce(mockResponse(200, { items: [], total: 0, skip: 0, limit: 50 }));
+    await api.adminListInboundLeads(admin(), { stage: "verified", abandoned: true });
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      "/admin/inbound-leads?stage=verified&abandoned=true&skip=0&limit=50",
+    );
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe("Bearer admtok");
+  });
+
+  it("patches only contact_status", async () => {
+    fetchMock.mockResolvedValueOnce(mockResponse(200, { id: "lead-1", contact_status: "contacted" }));
+    await api.adminPatchInboundLead(admin(), "lead-1", "contacted");
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("/admin/inbound-leads/lead-1");
+    expect(init.method).toBe("PATCH");
+    expect(init.body).toBe('{"contact_status":"contacted"}');
+    expect(init.headers.Authorization).toBe("Bearer admtok");
+  });
+
+  it("deletes with an escaped id and resolves undefined on 204", async () => {
+    fetchMock.mockResolvedValueOnce(mockResponse(204, null));
+    await expect(api.adminDeleteInboundLead(admin(), "lead/1")).resolves.toBeUndefined();
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("/admin/inbound-leads/lead%2F1");
+    expect(init.method).toBe("DELETE");
+    expect(init.headers.Authorization).toBe("Bearer admtok");
+  });
+
+  it("rejects with ManageApiError on 403", async () => {
+    fetchMock.mockResolvedValueOnce(mockResponse(403, { detail: "forbidden" }));
+    await expectManageError(api.adminListInboundLeads(admin(), {}), 403, "forbidden");
   });
 });

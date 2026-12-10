@@ -1,5 +1,9 @@
 # CHECKPOINT — Portal de cobrança do PreCheck + port de /metrics e /users
 
+> **Atualização 2026-12-09 (TASK-115):** o período de teste saiu do funil. `/app/reativar`, `CheckoutTrialNotice` e a etapa `test_window` do cadastro citados abaixo não existem mais; leia essas menções como histórico. Ver `CHECKPOINT_TASK115_FUNIL_COMPRA.md`.
+
+> **Atualização 2026-12-09 (TASK-115):** o WhatsApp da secretarIA não funciona e saiu dos sites: as perguntas de WhatsApp, Facebook e Meta do cadastro e do "criar clínica", o envio delas e o cliente da ativação do WhatsApp não existem mais neste repo; leia essas menções como histórico. Só resta "WhatsApp em breve". Ver `CHECKPOINT_TASK115_FUNIL_COMPRA.md`.
+
 Data: 2026-08-01. Estado: **frontend CONCLUÍDO** para as duas frentes abaixo, implementado
 exatamente contra o contrato de brain-api combinado para esta rodada (três endpoints novos
 `/billing/precheck/*`). O backend estava sendo construído em paralelo e não chegou a ficar

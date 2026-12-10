@@ -1,5 +1,7 @@
 # CHECKPOINT — Admin: abas PreCheck (Anamneses/Métricas/Inbound) + taxonomia de papéis (Role)
 
+> **Atualização 2026-12-09 (TASK-115):** o período de teste saiu do funil e a rota `/app/reativar` citada abaixo não existe mais; leia essa menção como histórico. Ver `CHECKPOINT_TASK115_FUNIL_COMPRA.md`.
+
 Date: 2026-08-07. State: **frontend IMPLEMENTADO + validado** (`.\node_modules\.bin\tsc.cmd
 --noEmit` limpo repo-wide; `npm run build` verde, 36/36 rotas estáticas; `npm test` 92/92;
 navegação manual nas 4 abas novas/reformadas conferida em dev server contra uma brain-api

@@ -1,5 +1,7 @@
 # Manual verification — onboarding wizard & multi-professional configuration
 
+> **Update 2026-12-09 (TASK-115):** the secretarIA WhatsApp does not work and was removed from the sites: the WhatsApp/Facebook/Meta questions of the signup wizard and of "create clinic", their submission and the WhatsApp-activation client no longer exist in this repo; read those mentions as history. Only "WhatsApp em breve" remains. See `CHECKPOINT_TASK115_FUNIL_COMPRA.md`.
+
 Frontend adoption round for the SecretarIA Onboarding & Multi-Professional cross-service
 contract (`CONTRACT_onboarding_v1.md` §7/§13: `/cadastro` intake wizard, `/app/onboarding`
 eligibility screen, `/convite` invite-accept, per-professional Configuração). Automated

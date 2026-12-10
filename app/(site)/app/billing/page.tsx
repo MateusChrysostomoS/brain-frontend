@@ -22,7 +22,6 @@ import {
 } from "@/lib/manage-api";
 import { billingLimitDisplay, billingPlanLabel, billingAddonLabel, humanizeBillingStatus } from "@/lib/billing-copy";
 import { PrecheckBillingSection } from "./_components/PrecheckBillingSection";
-import { WHATSAPP_ENABLED } from "@/lib/whatsapp-flag";
 import "../dashboard-shell.css";
 import "./billing.css";
 
@@ -222,11 +221,6 @@ export default function BillingPage() {
                 <BrandIcon name="edit" />
                 {portalPending ? "Abrindo a página de pagamento…" : "Gerenciar assinatura"}
               </button>
-                {WHATSAPP_ENABLED && (
-                  <Link href="/app/reativar" className="billing-trial-link">
-                    Consultar o período de teste de ativação <span aria-hidden="true">→</span>
-                  </Link>
-                )}
               </div>
 
 

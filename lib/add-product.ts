@@ -21,7 +21,9 @@ export function planFamily(plan: string): ProductFamily | "both" | null {
   return null;
 }
 
-export type OwnedEntitlement = { precheck: boolean; secretaria: boolean; status: string };
+// `plan` is the clinic's CURRENT catalog plan. Required on purpose: decideCta must know
+// whether the live subscription is yearly, so every caller has to pass it.
+export type OwnedEntitlement = { precheck: boolean; secretaria: boolean; status: string; plan: string };
 
 export type CtaDecision =
   | { kind: "checkout" }
@@ -31,17 +33,41 @@ export type CtaDecision =
 const PAST_DUE_MESSAGE = "Regularize o pagamento para adicionar.";
 const TRIALING_MESSAGE = "Disponível quando o período de teste terminar.";
 
+// Stripe statuses of a subscription that still exists and bills (TASK-115). A clinic in
+// one of these never gets a second checkout from a plan card.
+export const LIVE_SUBSCRIPTION_STATUSES: ReadonlySet<string> = new Set(["active", "trialing", "past_due", "unpaid"]);
+
+// The yearly plan and the combo cannot be reached from a live subscription: not by a
+// second checkout, and not by add-product (that would mix billing intervals in one
+// subscription). A plan change goes through the team.
+export const SWITCH_PLAN_MESSAGE = "Para mudar de plano, fale com a equipe.";
+const PLAN_SWITCH_ONLY: ReadonlySet<string> = new Set(["secretaria_anual", "complete_clinic_combo"]);
+
+export function isPlanSwitchOnly(plan: string): boolean {
+  return PLAN_SWITCH_ONLY.has(plan);
+}
+
 // What the click on a plan card should do for a logged-in tenant. The UI cannot tell a paid
 // subscription from a courtesy grant: for an active clinic with the OTHER product it tries
 // add-product, and the backend's 409 `no_active_subscription` sends a courtesy clinic to the
 // normal checkout (see `AddProductDialog`).
 export function decideCta(ent: OwnedEntitlement | null, plan: string): CtaDecision {
   if (!ent) return { kind: "checkout" };
+  if (LIVE_SUBSCRIPTION_STATUSES.has(ent.status) && isPlanSwitchOnly(plan)) {
+    return { kind: "blocked", message: SWITCH_PLAN_MESSAGE };
+  }
   const family = planFamily(plan);
   if (family === null || family === "both") return { kind: "checkout" };
   const exactlyOne = ent.precheck !== ent.secretaria;
   const ownsTheOther = family === "precheck" ? ent.secretaria : ent.precheck;
   if (!exactlyOne || !ownsTheOther) return { kind: "checkout" };
+  // A live YEARLY subscription cannot take a monthly product through add-product (one
+  // subscription, two billing intervals; brain-api does not check this). Team only —
+  // checked before the status copy, so no LIVE status (trialing, past_due, unpaid)
+  // promises a wait or a payment fix that would not unlock it.
+  if (LIVE_SUBSCRIPTION_STATUSES.has(ent.status) && ent.plan === "secretaria_anual") {
+    return { kind: "blocked", message: SWITCH_PLAN_MESSAGE };
+  }
   if (ent.status === "past_due") return { kind: "blocked", message: PAST_DUE_MESSAGE };
   if (ent.status === "trialing") return { kind: "blocked", message: TRIALING_MESSAGE };
   if (ent.status !== "active") return { kind: "checkout" };
@@ -129,9 +155,8 @@ export function describeCharge(product: ProductFamily, charge: AddProductCharge)
     lines.push("O valor total da próxima fatura ainda não está disponível.");
   }
   if (product === "secretaria") {
-    lines.push(
-      "A secretarIA é cobrada por uso (pacientes, profissionais e lembretes): o consumo entra na fatura do mês.",
-    );
+    // The only usage charge since TASK-115: R$ 5 per appointment the secretarIA books.
+    lines.push("Além da mensalidade, a secretarIA cobra R$ 5 por consulta marcada por ela, na mesma fatura.");
   }
   return lines;
 }

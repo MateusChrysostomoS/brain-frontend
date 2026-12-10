@@ -7,22 +7,27 @@
 // the tenant's entitlement — the webhook can lag behind the redirect, so this
 // NEVER assumes "ready" on the first load. The visitor is normally ALREADY logged
 // in (registration saved a session at the first card, which survives the Stripe
-// round-trip), so once ready this routes into the portal or asks the visitor to sign in.
-// Wrapped in Suspense because
+// round-trip). Once ready, a signed-in buyer confirms the privacy policy
+// ("Aceitar e entrar", cadastro/lib/consent.ts) and enters the portal; without a
+// session the page asks them to sign in. A reload starts over and shows the same
+// screen again.
 // Console purchases skip polling and return to the portal (lib/console-return.ts).
-// useSearchParams requires it (same pattern as app/(SignOut)/login/page.tsx).
+// Wrapped in Suspense because useSearchParams requires it (same pattern as
+// app/(SignOut)/login/page.tsx).
 
 import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { BrandGlyph } from "../../_components/BrandGlyph";
 import {
+  acceptPrivacyPolicy,
   getOnboardingStatus,
   ensureSession,
   getSession,
   ManageApiError,
 } from "@/lib/manage-api";
 import { BRAIN_MESSAGE_URL, consoleReturnFor, normalizeBrainMessageUrl, type ConsoleReturn } from "@/lib/console-return";
+import { PRIVACY_VERSION, acceptThenEnter, privacyPolicyHref } from "../../cadastro/lib/consent";
 import "../checkout.css";
 
 const POLL_INTERVAL_MS = 2000;
@@ -36,7 +41,7 @@ type ViewState =
   | "failed"
   | "timeout"
   | "ready-sign-in"
-  | "ready-portal";
+  | "ready-privacy";
 
 export default function CheckoutSucessoPage() {
   return (
@@ -119,6 +124,23 @@ function CheckoutSucessoInner() {
   const [view, setView] = useState<ViewState>(
     sessionId || cortesia ? "polling" : "missing-session",
   );
+  const [accepting, setAccepting] = useState(false);
+
+  // The unified portal owns clinical access and its own session restoration.
+  function enterPortal() {
+    const base = normalizeBrainMessageUrl(BRAIN_MESSAGE_URL);
+    if (base) window.location.replace(base + "/");
+    else router.replace("/app/billing");
+  }
+
+  // "Aceitar e entrar": records the acceptance, and enters whatever the call does.
+  async function acceptAndEnter() {
+    setAccepting(true);
+    await acceptThenEnter(async () => {
+      const session = getSession();
+      if (session) await acceptPrivacyPolicy(session, PRIVACY_VERSION);
+    }, enterPortal);
+  }
 
   useEffect(() => {
     if (!sessionId && !cortesia) return;
@@ -138,13 +160,6 @@ function CheckoutSucessoInner() {
       clearInterval(intervalId);
     }
 
-    // The unified portal owns clinical access and its own session restoration.
-    function enterPortal() {
-      const base = normalizeBrainMessageUrl(BRAIN_MESSAGE_URL);
-      if (base) window.location.replace(base + "/");
-      else router.replace("/app/billing");
-    }
-
     async function tick() {
       if (cancelled || busy) return;
       busy = true;
@@ -160,14 +175,9 @@ function CheckoutSucessoInner() {
 
         if (status.status === "ready") {
           stop();
-          setView("ready-portal");
           const session = getSession() ?? (await ensureSession());
           if (unmounted) return;
-          if (session === null) {
-            setView("ready-sign-in");
-            return;
-          }
-          enterPortal();
+          setView(session === null ? "ready-sign-in" : "ready-privacy");
           return;
         }
 
@@ -192,20 +202,16 @@ function CheckoutSucessoInner() {
 
     // Cortesia: o resgate do cupom já ativou tudo de forma síncrona, e a sessão
     // do brain existe neste navegador desde o cadastro (register_signup devolve
-    // uma). Não há o que consultar — só entrar. Sem Checkout Session, `tick()`
-    // chamaria onboarding-status com string vazia e tomaria 404 para sempre.
+    // uma). Não há o que consultar — só confirmar a privacidade e entrar. Sem
+    // Checkout Session, `tick()` chamaria onboarding-status com string vazia e
+    // tomaria 404 para sempre.
     if (cortesia) {
       // Async because the session may exist only as the refresh cookie here: the
       // coupon redemption is a full navigation, so nothing survives in memory.
       void (async () => {
         const session = getSession() ?? (await ensureSession());
         if (unmounted || cancelled) return;
-        if (session === null) {
-          setView("ready-sign-in");
-        } else {
-          setView("ready-portal");
-          enterPortal();
-        }
+        setView(session === null ? "ready-sign-in" : "ready-privacy");
       })();
       return () => {
         unmounted = true;
@@ -221,13 +227,21 @@ function CheckoutSucessoInner() {
       cancelled = true;
       clearInterval(intervalId);
     };
-  }, [sessionId, cortesia, router]);
+  }, [sessionId, cortesia]);
 
-  return <CheckoutShell>{renderView(view, cortesia)}</CheckoutShell>;
+  return <CheckoutShell>{renderView(view, cortesia, accepting, acceptAndEnter)}</CheckoutShell>;
 }
 
-function renderView(view: ViewState, cortesia: boolean): ReactNode {
+function renderView(
+  view: ViewState,
+  cortesia: boolean,
+  accepting: boolean,
+  onAccept: () => Promise<void>,
+): ReactNode {
   const tituloOk = cortesia ? "Tudo pronto!" : "Sua assinatura está configurada";
+  // Built from the configured Portal address only: no token, e-mail or checkout
+  // id ever goes into this link.
+  const privacyHref = privacyPolicyHref(BRAIN_MESSAGE_URL);
 
   switch (view) {
     case "missing-session":
@@ -335,8 +349,8 @@ function renderView(view: ViewState, cortesia: boolean): ReactNode {
         </>
       );
 
-    // Transitional state after payment or courtesy activation: enter the unified portal.
-    case "ready-portal":
+    // Account ready and signed in: the privacy confirmation, then the portal.
+    case "ready-privacy":
       return (
         <>
           <span className="checkout-icon" aria-hidden="true">
@@ -346,13 +360,37 @@ function renderView(view: ViewState, cortesia: boolean): ReactNode {
             {tituloOk}
           </h1>
           <p className="muted mt-s">
-            Estamos abrindo o Portal Brain-Message…
+            Para entrar no Portal Brain-Message, aceite a nossa política de privacidade.
           </p>
-          <Spinner label="Abrindo o portal…" />
+          {privacyHref && (
+            <p className="mt-s">
+              <a
+                href={privacyHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ color: "var(--brand)", textDecoration: "underline" }}
+              >
+                Política de privacidade
+              </a>
+            </p>
+          )}
+          <div className="checkout-actions">
+            <button
+              type="button"
+              className="btn btn--primary"
+              onClick={onAccept}
+              disabled={accepting}
+            >
+              Aceitar e entrar
+            </button>
+          </div>
+          {accepting && (
+            <p className="muted mt-s" role="status">
+              Abrindo o portal…
+            </p>
+          )}
         </>
       );
-
-
   }
 }
 

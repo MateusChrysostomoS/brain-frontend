@@ -11,25 +11,26 @@
 //   POST /billing/checkout -> Stripe Checkout URL             (createCheckoutSession)
 //   POST /billing/add-product -> add the other product (addProductToSubscription)
 //   POST /billing/portal   -> Stripe Billing Portal URL       (createPortalSession)
+//   POST /billing/privacy-acceptance -> record the accepted privacy text (acceptPrivacyPolicy)
 //   POST /doctor/secretaria/hub-token -> secretarIA hub token (getSecretariaHubToken)
 //   POST /demo-requests  -> lead-capture confirmation         (submitDemoRequest)
 //   POST /public/launch-waitlist -> pre-launch waitlist capture (submitLaunchWaitlist)
-//   GET  /public/checkout-config         -> trial length + add-on availability (getCheckoutConfig, getCheckoutTrialDays)
+//   GET  /public/checkout-config         -> add-on availability (getCheckoutConfig)
 //   POST /public/signup-intents          -> register lead + session  (registerSignup)
 //   PATCH /public/signup-intents/{id}    -> update add-on selection  (updateSignupIntentCatalog)
-//   POST /doctor/onboarding/intake       -> attach wizard intake     (attachSignupIntake)
 //   POST /public/checkout-sessions       -> Stripe Checkout URL      (createPublicCheckoutSession)
 //   GET  /public/onboarding-status       -> async webhook activation (getOnboardingStatus)
 //   POST /public/courtesy-redemptions    -> ativação por cupom (redeemCourtesyCoupon)
 //   POST /auth/exchange-onboarding-token -> real session, one-time   (exchangeOnboardingToken)
-//   GET  /doctor/onboarding/test-window          -> activation test-window state (getTestWindow)
-//   POST /doctor/onboarding/test-window/restart  -> restart the test window      (restartTestWindow)
 //   GET  /billing/precheck/usage    -> PreCheck plan quota/usage/top-ups (getPrecheckBillingUsage)
 //   POST /billing/precheck/topup    -> Stripe Checkout URL for N avulso units   (createPrecheckTopupSession)
 //   POST /billing/precheck/upgrade  -> upgrade precheck_basic -> precheck_advanced (upgradePrecheckPlan)
 //   POST /auth/password-reset/request -> { detail } always, anti-enumeration (requestPasswordReset)
 //   POST /auth/password-reset/verify-code -> { reset_token }; 400 wrong/expired code (verifyResetCode)
 //   POST /auth/password-reset/confirm -> { detail }; 400 invalid token, 422 weak password (confirmPasswordReset)
+
+// inbound-leads.ts imports only types from this module, so there is no runtime cycle.
+import { inboundLeadsQuery } from "./inbound-leads";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -580,7 +581,6 @@ function adoptPersonalSession(data: TokenResponse, epoch: number): Session {
 
 export type PersonalClinicInput = {
   operation_id: string; clinic_name: string; whatsapp_phone: string; catalog_ids: string[];
-  intake?: { whatsapp_usage: string; prior_api: string; fb_page: string };
   precheck_template_slug?: string;
 };
 export type PersonalClinic = {
@@ -605,6 +605,30 @@ export async function getPersonalClinic(operation: string): Promise<PersonalClin
 // MANAGE-API CALL SITE #16 — purchase ONLY the clinic created by the proved account operation.
 export function checkoutPersonalClinic(operation: string): Promise<{ checkout_url: string }> {
   return personalFetch(`/auth/account/clinics/${encodeURIComponent(operation)}/checkout`, { method: "POST" });
+}
+
+export type PersonalMembership = {
+  userId: string | null;
+  tenantId: string;
+  clinicName: string;
+  status: "active" | "pending_invite" | "revoked" | "pending_first_access";
+};
+type PersonalMembershipWire = {
+  user_id: string | null;
+  tenant_id: string;
+  clinic_name: string;
+  status: PersonalMembership["status"];
+};
+
+// MANAGE-API CALL SITE #18 — the proved account's clinics; listing opens no clinic.
+export async function listPersonalMemberships(): Promise<PersonalMembership[]> {
+  const wire = await personalFetch<PersonalMembershipWire[]>("/auth/account/memberships");
+  return wire.map((m) => ({
+    userId: m.user_id ?? null,
+    tenantId: m.tenant_id,
+    clinicName: m.clinic_name,
+    status: m.status,
+  }));
 }
 
 // MANAGE-API CALL SITE #17 — same personal selection contract used by the console.
@@ -810,18 +834,18 @@ export async function submitLaunchWaitlist(
 // ---------------------------------------------------------------------------
 
 // GET /public/checkout-config — unauthenticated config read backing the
-// pre-checkout trial disclosure (CheckoutTrialNotice component) and the
-// /cadastro add-ons step (AddonsStep). The deployed STRIPE_TRIAL_PERIOD_DAYS
-// value and per-add-on availability live ONLY on brain-api; this is the single
-// place the frontend learns them, so neither the disclosure copy nor the
-// add-ons list can ever hardcode a value that drifts from what's really live.
-// `addons` is optional — today's backend only returns `trial_period_days`;
-// treat an absent/empty list as "nothing offerable yet", never as an error.
+// /cadastro add-ons step (AddonsStep). Per-add-on availability lives ONLY on
+// brain-api; this is the single place the frontend learns it, so the add-ons
+// list can never hardcode a value that drifts from what's really live.
+// The backend's answer still carries a `trial_period_days` field, but the
+// frontend neither reads nor requires it: no plan has a test period (owner
+// decision 2026-12-09), and the funnel neither offers nor explains one. Only a
+// failed fetch is a failure here; an absent/empty `addons` list means "nothing
+// offerable yet", never an error.
 export type CheckoutConfigAddon = { id: string; available: boolean };
 
 export type CheckoutConfig = {
-  trial_period_days: number;
-  addons?: CheckoutConfigAddon[];
+  addons: CheckoutConfigAddon[];
 };
 
 function isCheckoutConfigAddon(value: unknown): value is CheckoutConfigAddon {
@@ -830,57 +854,21 @@ function isCheckoutConfigAddon(value: unknown): value is CheckoutConfigAddon {
   return typeof v.id === "string" && typeof v.available === "boolean";
 }
 
-// Resolves the full checkout config, or null on ANY failure (network error,
-// non-200 status, or a malformed/missing trial_period_days field). Never
-// throws — callers render/skip defensively instead of breaking the funnel.
-// Malformed entries inside `addons` are dropped rather than failing the whole
-// call — same defensive spirit as coerceAddons/coerceLimits above.
+// Resolves the checkout config, or null on a failed fetch (network error or
+// non-200 status). Never throws — callers render/skip defensively instead of
+// breaking the funnel. Malformed entries inside `addons` are dropped rather than
+// failing the whole call — same defensive spirit as coerceAddons/coerceLimits
+// above. The legacy `trial_period_days` field is ignored whatever its value.
 export async function getCheckoutConfig(): Promise<CheckoutConfig | null> {
   try {
-    const data = await manageFetch<{ trial_period_days?: unknown; addons?: unknown }>(
-      "/public/checkout-config",
-    );
-    if (
-      typeof data.trial_period_days !== "number" ||
-      !Number.isFinite(data.trial_period_days)
-    ) {
-      return null;
-    }
+    const data = await manageFetch<{ addons?: unknown }>("/public/checkout-config");
     return {
-      trial_period_days: data.trial_period_days,
       addons: Array.isArray(data.addons) ? data.addons.filter(isCheckoutConfigAddon) : [],
     };
   } catch {
     return null;
   }
 }
-
-// Resolves just the trial length in days — the original, narrower contract this
-// function has always had (see CheckoutTrialNotice). Thin wrapper over
-// getCheckoutConfig so the two can never drift; behavior is UNCHANGED for
-// existing callers/tests (null on any failure, 0 passed through as-is).
-export async function getCheckoutTrialDays(): Promise<number | null> {
-  const config = await getCheckoutConfig();
-  return config ? config.trial_period_days : null;
-}
-
-// Onboarding intake — collected by the /cadastro wizard (Feature 0) so brain-api
-// can seed a sensible initial onboarding_state/blocker_reason for the tenant
-// (services/onboarding.py::provision_tenant_from_intent, contract §8). Optional
-// end-to-end: omitting it keeps the old behavior (state starts at `aquecimento`,
-// blocker null).
-export type SignupIntakeWhatsappUsage =
-  | "business_7d_plus"
-  | "business_recent"
-  | "none";
-export type SignupIntakePriorApi = "yes" | "no" | "unknown";
-export type SignupIntakeFbPage = "yes_admin" | "yes_unknown_admin" | "no";
-
-export type SignupIntake = {
-  whatsapp_usage: SignupIntakeWhatsappUsage;
-  prior_api: SignupIntakePriorApi;
-  fb_page: SignupIntakeFbPage;
-};
 
 export type SignupRegisterPayload = {
   name: string;
@@ -950,22 +938,6 @@ export async function updateSignupIntentCatalog(
     method: "PATCH",
     body: JSON.stringify({ catalog_ids: catalogIds }),
   });
-}
-
-// POST /doctor/onboarding/intake — authenticated (the visitor is logged in from
-// registration onward, so the intake rides the session already in hand rather than a
-// second public endpoint). Attaches the wizard's eligibility answers to the pending
-// signup intent so the Stripe webhook can seed the tenant's initial onboarding state.
-// Best-effort server-side (always 204) — callers treat a failure as non-fatal.
-export async function attachSignupIntake(
-  session: Session,
-  intake: SignupIntake,
-): Promise<void> {
-  await manageFetch<void>(
-    "/doctor/onboarding/intake",
-    { method: "POST", body: JSON.stringify(intake) },
-    session.token,
-  );
 }
 
 export type PublicCheckoutSessionResult = { checkout_url: string };
@@ -1083,9 +1055,10 @@ export async function setPassword(
 
 // Assignable catalog plan ids (§3.2; "free" is not purchasable — rejected by the
 // backend with 422). The old secretaria_ferro/secretaria_bronze_1/secretaria_bronze_2
-// tier ladder was collapsed (2026-07-22) into one fully-metered plan, secretaria_basico
-// (no flat/anchor price — billed on active professionals, billable patients, and
-// reminders sent outside the WhatsApp 24h window).
+// tier ladder was collapsed (2026-07-22) into secretaria_basico. Since TASK-115
+// secretarIA has a fixed price plus a fee per booked appointment, sold monthly
+// (secretaria_basico), yearly (secretaria_anual) or bundled with PreCheck
+// (complete_clinic_combo).
 // PreCheck itself was split into purchasable tiers — precheck_basic/precheck_advanced
 // (2026-08-01), joined by the entry tier precheck_start (2026-09-03). The legacy bare
 // "precheck" id is kept here too since brain-api still resolves it server-side (existing
@@ -1096,6 +1069,7 @@ export type CatalogPlanId =
   | "precheck_basic"
   | "precheck_advanced"
   | "secretaria_basico"
+  | "secretaria_anual"
   | "complete_clinic_combo";
 
 // The formalized add-on keyset (§3.2).
@@ -1111,14 +1085,11 @@ export type CatalogAddonId =
   | "human_backup_24_7";
 
 // True when the given catalog ids include a plan that enables the secretarIA
-// product — i.e. one that requires WhatsApp Coexistence approval on the
-// clinic's number before Stripe billing can start. Mirrors brain-api's
-// catalog semantics (services/catalog.py): every "secretaria*" plan id and
-// the combo enable secretarIA; a PreCheck-only purchase does not.
-// brain-api's trial-cancellation-on-no-approval behavior is scoped the same
-// way, so the pre-checkout disclosure (CheckoutTrialNotice) uses this to
-// decide whether it applies to a given purchase at all.
-export function catalogRequiresWhatsappCoexistence(catalogIds: string[]): boolean {
+// product. Mirrors brain-api's catalog semantics (services/catalog.py): every
+// "secretaria*" plan id and the combo enable secretarIA; a PreCheck-only purchase does
+// not. Used by the launch gate, the signup route choice and the per-appointment charge
+// line — never to promise a test period (there is none) or WhatsApp (it does not work).
+export function catalogIncludesSecretaria(catalogIds: string[]): boolean {
   return catalogIds.some(
     (id) => id === "complete_clinic_combo" || id.startsWith("secretaria"),
   );
@@ -1163,6 +1134,17 @@ export async function createPortalSession(session: Session): Promise<string> {
     session.token,
   );
   return data.url;
+}
+
+// POST /billing/privacy-acceptance (tenant JWT) { version } -> 204. Records which
+// privacy text the clinic accepted after subscribing (TASK-115); `version` is the
+// text's date. The caller must not make entering the portal depend on this call.
+export async function acceptPrivacyPolicy(session: Session, version: string): Promise<void> {
+  await manageFetch<void>(
+    "/billing/privacy-acceptance",
+    { method: "POST", body: JSON.stringify({ version }) },
+    session.token,
+  );
 }
 
 
@@ -1699,6 +1681,64 @@ export function adminPatchDemoRequest(
   );
 }
 
+// Inbound leads: people who confirmed their e-mail at signup, whether or not they
+// finished paying. Personal data (LGPD): never log a row.
+export type InboundLeadStage = "verified" | "checkout_started" | "subscribed" | "paid" | "lost";
+export type InboundContactStatus = "new" | "contacted" | "converted" | "dismissed";
+
+export type AdminInboundLead = {
+  id: string;
+  email: string;
+  name: string;
+  clinic_name: string;
+  phone: string;
+  catalog_ids: string[];
+  tenant_id: string | null;
+  stage: InboundLeadStage;
+  created_at: string;
+  last_activity_at: string;
+  subscribed_at: string | null;
+  first_paid_at: string | null;
+  consent_at: string | null;
+  consent_version: string | null;
+  contact_status: InboundContactStatus;
+  abandoned: boolean;
+};
+
+export function adminListInboundLeads(
+  session: Session,
+  filters: { stage?: InboundLeadStage; abandoned?: boolean; skip?: number; limit?: number },
+): Promise<Page<AdminInboundLead>> {
+  return manageFetch<Page<AdminInboundLead>>(
+    "/admin/inbound-leads" + inboundLeadsQuery(filters),
+    {},
+    session.token,
+  );
+}
+
+// The body is closed server-side: send ONLY contact_status.
+export function adminPatchInboundLead(
+  session: Session,
+  id: string,
+  contactStatus: InboundContactStatus,
+): Promise<AdminInboundLead> {
+  return manageFetch<AdminInboundLead>(
+    `/admin/inbound-leads/${encodeURIComponent(id)}`,
+    { method: "PATCH", body: JSON.stringify({ contact_status: contactStatus }) },
+    session.token,
+  );
+}
+
+// IRREVERSIBLE: removes ONLY the lead row (204, no body). An account or clinic the
+// person created stays and is erased separately (SPEC §10.6).
+export function adminDeleteInboundLead(session: Session, id: string): Promise<void> {
+  return manageFetch<void>(
+    `/admin/inbound-leads/${encodeURIComponent(id)}`,
+    { method: "DELETE" },
+    session.token,
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Admin anamneses (role=admin) — cross-tenant PreCheck pre-consultation summaries.
 // Unlike the doctor-scoped /doctor/anamneses (below), these routes see every clinic's
@@ -1994,190 +2034,6 @@ export function listDoctorPatients(
   return manageFetch<DoctorPatientList>(
     "/doctor/patients" + pageQuery(skip, limit),
     {},
-    session.token,
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Doctor onboarding API (role=doctor|manager) — Onboarding &
-// Multi-Professional contract §7. Drives the /app/onboarding eligibility
-// screen (Feature 2) and the compact banner on the secretarIA Configuracao screen.
-// ---------------------------------------------------------------------------
-
-export type OnboardingState =
-  | "pending"
-  | "aquecimento"
-  | "aguardando_elegibilidade"
-  | "aguardando_acao_manual"
-  | "conectado"
-  | "ativo";
-
-export type OnboardingBlockerReason =
-  | "atividade_insuficiente"
-  | "numero_em_outro_bsp"
-  | "sem_acesso_admin_waba"
-  | "sem_pagina_facebook"
-  | "outro";
-
-export type OnboardingConfigStatus =
-  | "incompleta"
-  | "configurado_aguardando_numero"
-  | "completa";
-
-export type OnboardingLastAttempt = {
-  attempt_id: string;
-  result: "pass" | "fail";
-  blocker_reason: OnboardingBlockerReason | null;
-  error_code: string | null;
-  created_at: string;
-};
-
-export type EmbeddedSignupConfig = {
-  configured: boolean;
-  app_id: string | null;
-  config_id: string | null;
-  // Non-empty when the backend can offer the "I already use this number in the
-  // WhatsApp Business app" (Coexistence) path alongside the default "new number"
-  // path — passed straight through to FB.login's `extras.featureType`. Empty/null
-  // means only the default flow is available (today's single-button behavior).
-  coexistence_feature_type: string | null;
-};
-
-export type DoctorOnboarding = {
-  onboarding_state: OnboardingState;
-  blocker_reason: OnboardingBlockerReason | null;
-  config_status: OnboardingConfigStatus;
-  connected: boolean;
-  mode_resolved: boolean;
-  secretaria_provisioned: boolean;
-  next_retry_at: string | null;
-  retry_paused: boolean;
-  config_reminder_paused: boolean;
-  last_attempt: OnboardingLastAttempt | null;
-  embedded_signup: EmbeddedSignupConfig;
-};
-
-// GET /doctor/onboarding — current onboarding state + Embedded Signup config.
-// Side effects on the backend are fail-soft (lazy provisioning retry, config
-// pull, ativo-transition check) — this call is safe to poll/refetch freely.
-export function getDoctorOnboarding(session: Session): Promise<DoctorOnboarding> {
-  return manageFetch<DoctorOnboarding>("/doctor/onboarding", {}, session.token);
-}
-
-export type OnboardingAttemptPayload = {
-  attempt_id: string; // client-generated via crypto.randomUUID() — idempotency key
-  result: "pass" | "fail";
-  code?: string | null;
-  phone_number_id?: string | null;
-  waba_id?: string | null;
-  error_code?: string | null;
-};
-
-export type OnboardingAttemptResult = {
-  attempt_id: string;
-  replayed: boolean;
-  onboarding_state: OnboardingState;
-  blocker_reason: OnboardingBlockerReason | null;
-};
-
-// POST /doctor/onboarding/attempts — reports the outcome of one "Tentar ativar
-// agora" Embedded Signup round-trip (Meta JS SDK FB.login response). Idempotent
-// on attempt_id: a replayed attempt_id returns the same result without a second
-// state transition, so a flaky network retry can never double-apply.
-export function postOnboardingAttempt(
-  session: Session,
-  payload: OnboardingAttemptPayload,
-): Promise<OnboardingAttemptResult> {
-  return manageFetch<OnboardingAttemptResult>(
-    "/doctor/onboarding/attempts",
-    { method: "POST", body: JSON.stringify(payload) },
-    session.token,
-  );
-}
-
-// POST /doctor/onboarding/resolve-blocker — the "Já resolvi" button for manual-
-// action blockers (numero_em_outro_bsp / sem_acesso_admin_waba /
-// sem_pagina_facebook / outro). Re-enters `aquecimento` and clears blocker_reason.
-export function resolveOnboardingBlocker(
-  session: Session,
-): Promise<Pick<DoctorOnboarding, "onboarding_state" | "blocker_reason">> {
-  return manageFetch<Pick<DoctorOnboarding, "onboarding_state" | "blocker_reason">>(
-    "/doctor/onboarding/resolve-blocker",
-    { method: "POST" },
-    session.token,
-  );
-}
-
-export type OnboardingPausePayload = {
-  retries?: boolean | null;
-  config_reminders?: boolean | null;
-};
-
-// POST /doctor/onboarding/pause — owner-only kill switches for the retry-nudge
-// and config-reminder email crons (`true` = paused). Omitted fields are left
-// unchanged server-side. Callers should refetch getDoctorOnboarding() after
-// this to pick up the authoritative retry_paused/config_reminder_paused state.
-export function pauseOnboarding(
-  session: Session,
-  payload: OnboardingPausePayload,
-): Promise<unknown> {
-  return manageFetch<unknown>(
-    "/doctor/onboarding/pause",
-    { method: "POST", body: JSON.stringify(payload) },
-    session.token,
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Activation test window (role=doctor|manager) — the billing-side
-// counterpart to the onboarding state above. A subscription's first Stripe cycle
-// is a "test window": nothing is charged until Meta approves WhatsApp
-// Coexistence, and the subscription auto-cancels if that approval doesn't land
-// before the deadline (see CheckoutTrialNotice for the pre-checkout disclosure of
-// this same window). Drives the /app/reativar screen (Task 2).
-// ---------------------------------------------------------------------------
-
-export type TestWindow = {
-  // False for a plan that never carries the WhatsApp Coexistence promise (e.g.
-  // PreCheck-only) — /app/reativar renders a "doesn't apply" state.
-  applicable: boolean;
-  days_total: number;
-  started_at: string | null;
-  deadline_at: string | null;
-  onboarding_state: string;
-  connected_at: string | null;
-  expired: boolean;
-  notified: boolean;
-  subscription_status: string | null;
-  // Whether POST .../restart is currently expected to succeed. The backend is
-  // still the authority — a restart attempt can still 409 regardless of this flag.
-  can_restart: boolean;
-};
-
-// GET /doctor/onboarding/test-window — current state of the tenant's activation
-// test window. Side-effect free; safe to poll/refetch freely (mirrors
-// getDoctorOnboarding above).
-export function getTestWindow(session: Session): Promise<TestWindow> {
-  return manageFetch<TestWindow>("/doctor/onboarding/test-window", {}, session.token);
-}
-
-export type RestartTestWindowResult = {
-  restarted: true;
-  deadline_at: string;
-  // False means no card is on file — the caller should point the tenant at
-  // /app/billing so the eventual (post-approval) charge doesn't fail.
-  payment_method_present: boolean;
-};
-
-// POST /doctor/onboarding/test-window/restart — starts a fresh test window (new
-// deadline) after the previous one expired unapproved. Throws ManageApiError 409
-// with `.message` one of `test_window_not_applicable` | `already_connected` |
-// `checkout_required` — the last one means the subscription needs a new Stripe
-// Checkout before it can carry a test window again.
-export function restartTestWindow(session: Session): Promise<RestartTestWindowResult> {
-  return manageFetch<RestartTestWindowResult>(
-    "/doctor/onboarding/test-window/restart",
-    { method: "POST" },
     session.token,
   );
 }

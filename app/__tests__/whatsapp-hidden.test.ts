@@ -32,14 +32,12 @@ import {
   plan,
   planStep,
   precheckPage,
-  reativarPage,
   render,
   summaryStep,
 } from "./whatsapp-screens";
 import { WHATSAPP_ENABLED } from "@/lib/whatsapp-flag";
 import CreateClinicPage from "../(SignOut)/criar-clinica/page";
 import BillingPage from "../(site)/app/billing/page";
-import { CheckoutTrialNotice } from "../(site)/_components/CheckoutTrialNotice";
 
 // Markup of what a visitor reads, minus the one allowed phrase and the home status
 // row, where the word sits next to its own "Em breve" tag.
@@ -75,7 +73,6 @@ describe("WhatsApp is switched off", () => {
     ["contact step (PreCheck)", () => contactStep("precheck_basic")],
     ["summary (secretarIA)", () => summaryStep("secretaria_basico")],
     ["summary (PreCheck)", () => summaryStep("precheck_basic")],
-    ["activation test page", reativarPage],
     ["criar-clinica form", criarClinica],
   ])("%s says nothing about WhatsApp", (_name, screen) => {
     const markup = screen();
@@ -88,9 +85,8 @@ describe("WhatsApp is switched off", () => {
     expect(criarClinica()).toContain("Telefone para contato");
   });
 
-  it("shows no connection test notice on a secretarIA purchase", () => {
-    state.values = [14];
-    expect(render(CheckoutTrialNotice, { catalogIds: plan("secretaria_basico").catalogIds })).toBe("");
+  it("asks for a plain contact phone on the signup review too", () => {
+    expect(summaryStep("secretaria_basico")).toContain("Telefone para contato");
   });
 
   it("does not link the billing screen to the activation test page", () => {
@@ -110,22 +106,13 @@ describe("WhatsApp is switched off", () => {
 describe("source inventory", () => {
   const GATED = [
     // every mention below sits behind WHATSAPP_ENABLED, or is "WhatsApp em breve"
+    // (release merge 2026-12-10: the TASK-115 funnel deleted CheckoutTrialNotice,
+    // /app/reativar and the WhatsApp wizard steps, so they are no longer listed)
     "app/(SignOut)/criar-clinica/page.tsx",
-    "app/(site)/_components/CheckoutTrialNotice.tsx",
     "app/(site)/_components/demo/SecretariaDemo.tsx",
     "app/(site)/admin/tenants/page.tsx",
-    "app/(site)/app/reativar/page.tsx",
-    "app/(site)/cadastro/_components/CadastroWizard.tsx",
     "app/(site)/cadastro/_components/ContactStep.tsx",
-    "app/(site)/cadastro/_components/SummaryStep.tsx",
-    "app/(site)/cadastro/lib/plans.ts",
     "app/(site)/page.tsx",
-    // components reachable only through the wizard steps the flag removes
-    "app/(site)/cadastro/_components/DedicatedNumberGuide.tsx",
-    "app/(site)/cadastro/_components/FacebookPageStep.tsx",
-    "app/(site)/cadastro/_components/PriorApiStep.tsx",
-    "app/(site)/cadastro/_components/TestWindowExplainerStep.tsx",
-    "app/(site)/cadastro/_components/WhatsappUsageStep.tsx",
   ];
 
   function sources(dir: string): string[] {

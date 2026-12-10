@@ -1,49 +1,32 @@
 "use client";
 
-// CadastroWizard — owns all step state and the branching transition table for
-// the /cadastro flow (Feature 0). O wizard abre no PlanStep quando a família do
-// plano tem mais de uma faixa comprável (PreCheck Basic/Advanced) e no
-// ContactStep quando não tem (secretarIA). A escolha do plano precisa vir ANTES
-// do primeiro card: o plano viaja no POST que cria a conta e o backend recusa
+// CadastroWizard — owns all step state for the /cadastro flow (Feature 0); the
+// branching transition table lives in ../lib/steps.ts. O wizard abre no PlanStep
+// quando a família do plano tem mais de uma opção comprável (faixas do PreCheck,
+// secretarIA mensal/anual) e no ContactStep quando não tem. A escolha do plano
+// precisa vir ANTES do primeiro card: o plano viaja no POST que cria a conta e o backend recusa
 // trocá-lo depois (`plan_change_not_allowed`). The FIRST card (ContactStep) REGISTERS the
 // account: on submit the wizard calls registerSignup (creating the tenant + owner user
 // + inert entitlement + linked intent) and saveSession(), so the lead is captured in the
 // DB and the visitor is logged in before they answer another question — even if they
 // abandon the wizard or never pay. Steps are pushed onto a history stack on every forward
-// move so "Voltar" always returns to the exact previous step, including the two
-// conditional guided screens. Which step follows which lives in ../lib/steps.ts; the
-// WhatsApp/Meta screens are only reachable with WHATSAPP_ENABLED.
+// move so "Voltar" always returns to the exact previous step. For secretarIA
+// monthly/yearly one more step sits right before `summary`: `addons` (Task 1a, not for
+// the combo). There is no test period (owner decision 2026-12-09), so nothing explains
+// one before the summary, and there are no WhatsApp questions: the secretarIA's WhatsApp
+// does not work yet (same date).
 
 import { useMemo, useState } from "react";
 import { WizardShell } from "./WizardShell";
 import { PlanStep } from "./PlanStep";
 import { ContactStep } from "./ContactStep";
-import { WhatsappUsageStep } from "./WhatsappUsageStep";
-import { DedicatedNumberGuide } from "./DedicatedNumberGuide";
-import { PriorApiStep } from "./PriorApiStep";
-import { FacebookPageStep } from "./FacebookPageStep";
-import { PageCreationGuide } from "./PageCreationGuide";
 import { AddonsStep } from "./AddonsStep";
-import { TestWindowExplainerStep } from "./TestWindowExplainerStep";
 import { SummaryStep } from "./SummaryStep";
 import { registerSignup, requestSignupEmailCode, saveSession, ManageApiError } from "@/lib/manage-api";
 import { EMPTY_ANSWERS, SIGNUP_ADDON_IDS, type StepId, type WizardAnswers } from "../lib/types";
-import { nextStepId, stepAfterAddons, stepProgress } from "../lib/steps";
 import { planChoices, type ResolvedPlan } from "../lib/plans";
+import { PROGRESS_LABEL, nextStepId, stepProgress } from "../lib/steps";
 import { createClinicRoute } from "@/lib/new-clinic";
-
-const PROGRESS_LABEL: Record<StepId, string> = {
-  plan: "Plano",
-  contact: "Dados de contato",
-  usage: "Uso do WhatsApp",
-  dedicated_number: "Número dedicado",
-  prior_api: "Histórico do número",
-  fb_page: "Página no Facebook",
-  page_creation: "Criar Página",
-  addons: "Complementos",
-  test_window: "Período de teste",
-  summary: "Revisão",
-};
 
 type CadastroWizardProps = {
   plan: ResolvedPlan;
@@ -88,7 +71,7 @@ export function CadastroWizard({
 
   function goNext() {
     setHistory((h) => [...h, step]);
-    setStep(nextStepId(step, answers, plan));
+    setStep(nextStepId(step, plan));
   }
 
   function goBack() {
@@ -203,32 +186,6 @@ export function CadastroWizard({
           onBack={history.length > 0 && !intentId ? goBack : undefined}
         />
       )}
-      {step === "usage" && (
-        <WhatsappUsageStep
-          value={answers.whatsappUsage}
-          onChange={(v) => setAnswers((a) => ({ ...a, whatsappUsage: v }))}
-          onNext={goNext}
-          onBack={goBack}
-        />
-      )}
-      {step === "dedicated_number" && <DedicatedNumberGuide onNext={goNext} onBack={goBack} />}
-      {step === "prior_api" && (
-        <PriorApiStep
-          value={answers.priorApi}
-          onChange={(v) => setAnswers((a) => ({ ...a, priorApi: v }))}
-          onNext={goNext}
-          onBack={goBack}
-        />
-      )}
-      {step === "fb_page" && (
-        <FacebookPageStep
-          value={answers.fbPage}
-          onChange={(v) => setAnswers((a) => ({ ...a, fbPage: v }))}
-          onNext={goNext}
-          onBack={goBack}
-        />
-      )}
-      {step === "page_creation" && <PageCreationGuide onNext={goNext} onBack={goBack} />}
       {step === "addons" && (
         <AddonsStep
           intentId={intentId}
@@ -236,12 +193,9 @@ export function CadastroWizard({
           selected={answers.selectedAddonIds}
           onSelectedChange={(ids) => setAnswers((a) => ({ ...a, selectedAddonIds: ids }))}
           onNext={goNext}
-          onSkip={() => setStep(stepAfterAddons())}
+          onSkip={() => setStep("summary")}
           onBack={goBack}
         />
-      )}
-      {step === "test_window" && (
-        <TestWindowExplainerStep onNext={goNext} onSkip={() => setStep("summary")} onBack={goBack} />
       )}
       {step === "summary" && (
         <SummaryStep answers={answers} plan={plan} intentId={intentId} onBack={goBack} />

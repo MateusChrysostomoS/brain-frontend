@@ -6,7 +6,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import BrainHomePage from "../(site)/page";
 import PreCheckPage from "../precheck/page";
-import ReativarPage from "../(site)/app/reativar/page";
 import { ContactStep } from "../(site)/cadastro/_components/ContactStep";
 import { PlanStep } from "../(site)/cadastro/_components/PlanStep";
 import { SummaryStep } from "../(site)/cadastro/_components/SummaryStep";
@@ -57,6 +56,5 @@ export const summaryStep = (planId: string) =>
 
 export const homePage = () => render(BrainHomePage, {});
 export const precheckPage = () => render(PreCheckPage, {});
-export const reativarPage = () => render(ReativarPage, {});
 
 export { React };

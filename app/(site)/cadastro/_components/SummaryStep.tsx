@@ -1,13 +1,13 @@
 "use client";
 
-// SummaryStep — Step 5: review + submit. The account is already registered (ContactStep
-// did that at the first card), so this step only: attaches the collected `intake` to the
-// signup intent via the authenticated POST /doctor/onboarding/intake (best-effort — the
-// visitor is logged in), then opens the Stripe Checkout session for the existing intent
-// and redirects. Also renders CheckoutTrialNotice right above the submit button — this is
-// the cold-signup funnel's last screen before Stripe's hosted Checkout page, so the
-// billing/trial disclosure must be visible here. Passes `plan.catalogIds` (the wizard's
-// actual selection) so the notice renders nothing for a PreCheck-only signup. The review
+// SummaryStep — the last step: review + submit. The account is already registered
+// (ContactStep did that at the first card), so this step only opens the Stripe Checkout
+// session for the existing intent and redirects. This is the cold-signup funnel's last
+// screen before Stripe's hosted Checkout page; for a selection that carries the
+// secretarIA it shows the per-appointment charge on top of the plan price
+// (SECRETARIA_USAGE_NOTE). There is no test period (owner decision 2026-12-09), so
+// nothing here says billing starts later, and nothing asks about WhatsApp (the
+// secretarIA's WhatsApp does not work yet, same date). The review
 // rows also surface `answers.selectedAddonIds` (Task 1a) — the add-on choice AddonsStep
 // already PATCHed onto the intent itself before handing off here, so this step only
 // displays it, it doesn't send it again.
@@ -20,41 +20,16 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { StepHeading, StepActions } from "./WizardShell";
 import {
-  attachSignupIntake,
+  catalogIncludesSecretaria,
   createPublicCheckoutSession,
   redeemCourtesyCoupon,
-  ensureSession,
-  getSession,
   ManageApiError,
 } from "@/lib/manage-api";
-import { WHATSAPP_ENABLED } from "@/lib/whatsapp-flag";
 import { courtesySuccessRoute } from "@/lib/checkout-cta";
-import { CheckoutTrialNotice } from "../../_components/CheckoutTrialNotice";
-import { isPrecheckPlan, type ResolvedPlan } from "../lib/plans";
+import { ADDON_SUMMARY_LABEL } from "@/lib/signup-addon-labels";
+import { SECRETARIA_USAGE_NOTE } from "../../_lib/pricing";
+import type { ResolvedPlan } from "../lib/plans";
 import type { WizardAnswers } from "../lib/types";
-
-const USAGE_LABEL: Record<string, string> = {
-  business_7d_plus: "Já uso há mais de 7 dias",
-  business_recent: "Comecei a usar recentemente",
-  none: "Ainda não uso — vou dedicar um número novo",
-};
-const PRIOR_API_LABEL: Record<string, string> = {
-  yes: "Sim, já foi usado com outra API",
-  no: "Não, nunca foi usado com uma API",
-  unknown: "Não sei dizer",
-};
-const FB_PAGE_LABEL: Record<string, string> = {
-  yes_admin: "Sim, sou administrador(a)",
-  yes_unknown_admin: "Sim, mas não sei se sou administrador(a)",
-  no: "Ainda não tenho uma Página",
-};
-// Task 1a — mirrors the card titles in AddonsStep, but WITHOUT the "(BI)" suffix:
-// matches the shorter label already used on /app/billing's "Módulos ativos" list,
-// the next place the tenant sees this same id after checkout.
-const ADDON_SUMMARY_LABEL: Record<string, string> = {
-  analytics_bi_advanced: "Dashboard Avançado",
-  pix_deposit: "Sinal via Pix",
-};
 
 type SummaryStepProps = {
   answers: WizardAnswers;
@@ -74,12 +49,6 @@ export function SummaryStep({ answers, plan, intentId, onBack }: SummaryStepProp
   const [cupomAberto, setCupomAberto] = useState(false);
   const [cupom, setCupom] = useState("");
   const [resgatando, setResgatando] = useState(false);
-  // PreCheck never visited the WhatsApp/Meta eligibility steps (CadastroWizard
-  // skips straight from contact to summary for it) — hide those review rows and
-  // don't attach an intake that was never collected.
-  const isPrecheck = isPrecheckPlan(plan);
-  // The intake only exists to set up the secretarIA's WhatsApp connection.
-  const hasIntake = WHATSAPP_ENABLED && !isPrecheck;
 
   async function handleSubmit() {
     if (!intentId) {
@@ -91,25 +60,6 @@ export function SummaryStep({ answers, plan, intentId, onBack }: SummaryStepProp
     setError(null);
     setSubmitting(true);
     try {
-      // Best-effort: attach the eligibility answers so the webhook can seed onboarding
-      // state. A failure here must never block payment, so it's swallowed. Skipped
-      // entirely for PreCheck — it has no eligibility questionnaire to attach.
-      // ensureSession, not getSession alone: the wizard survives a mid-flow
-      // reload now that registration plants a refresh cookie, and the intake
-      // attach should survive it too.
-      const session = getSession() ?? (await ensureSession());
-      if (hasIntake && session && answers.whatsappUsage && answers.priorApi && answers.fbPage) {
-        try {
-          await attachSignupIntake(session, {
-            whatsapp_usage: answers.whatsappUsage,
-            prior_api: answers.priorApi,
-            fb_page: answers.fbPage,
-          });
-        } catch {
-          // Non-fatal — the tenant just starts in the default onboarding state.
-        }
-      }
-
       const { checkout_url } = await createPublicCheckoutSession(intentId);
       window.location.assign(checkout_url);
       // Leave `submitting` true — the browser is navigating away to Stripe.
@@ -167,23 +117,7 @@ export function SummaryStep({ answers, plan, intentId, onBack }: SummaryStepProp
         <Row label="Nome" value={answers.contact.name} />
         <Row label="Clínica" value={answers.contact.clinicName} />
         <Row label="E-mail" value={answers.contact.email} />
-        <Row
-          label={WHATSAPP_ENABLED ? "WhatsApp" : "Telefone para contato"}
-          value={answers.contact.whatsappPhone}
-        />
-        {hasIntake && (
-          <>
-            <Row
-              label="Uso do WhatsApp Business App"
-              value={USAGE_LABEL[answers.whatsappUsage ?? ""] ?? "—"}
-            />
-            <Row
-              label="Número usado com API antes"
-              value={PRIOR_API_LABEL[answers.priorApi ?? ""] ?? "—"}
-            />
-            <Row label="Página no Facebook" value={FB_PAGE_LABEL[answers.fbPage ?? ""] ?? "—"} />
-          </>
-        )}
+        <Row label="Telefone para contato" value={answers.contact.whatsappPhone} />
         <Row
           label="Complementos"
           value={
@@ -200,10 +134,11 @@ export function SummaryStep({ answers, plan, intentId, onBack }: SummaryStepProp
         </p>
       )}
 
-      {/* Pre-checkout billing disclosure — this submit opens the Stripe Checkout session
-          for the already-registered intent and redirects straight there. Renders nothing
-          for a PreCheck-only selection (see catalogRequiresWhatsappCoexistence). */}
-      <CheckoutTrialNotice catalogIds={plan.catalogIds} />
+      {/* The charge on top of the plan price, for every selection that carries the
+          secretarIA. The combo has no choice step, so this is where it sees it. */}
+      {catalogIncludesSecretaria(plan.catalogIds) && (
+        <p className="cad-plan-usage mt-s">{SECRETARIA_USAGE_NOTE}</p>
+      )}
 
       {/* Cortesia: ativa na hora, sem cartão e sem assinatura no Stripe. Fica
           atrás de um link porque um campo sempre visível faz todo visitante

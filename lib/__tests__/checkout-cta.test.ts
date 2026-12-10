@@ -6,6 +6,7 @@ import {
   anonymousCheckoutRoute,
   checkoutErrorMessage,
   courtesySuccessRoute,
+  isClinicBuyer,
 } from "../checkout-cta";
 import { safeNextPath } from "../safe-next";
 
@@ -24,43 +25,35 @@ describe("anonymousCheckoutRoute", () => {
   });
 
   it.each([[null], [""], ["Console"], ["email"]])(
-    "keeps the new-lead /cadastro wizard for origem=%s",
+    "sends any other visitor to the /assinar account gate for origem=%s",
     (origem) => {
       const route = anonymousCheckoutRoute({
         origem,
         plan: "precheck_basic",
         catalogIds: ["precheck_basic", "precheck_start"],
       });
-      expect(route).toBe("/cadastro?plan=precheck_basic&catalog=precheck_basic%2Cprecheck_start");
+      expect(route).toBe("/assinar?plan=precheck_basic&catalog=precheck_basic%2Cprecheck_start");
     },
   );
 });
 
-// TASK-093: anything that carries the secretarIA uses the secretarIA-labelled
-// routes on the Brain; a PreCheck-only purchase keeps the current ones.
-describe("secretarIA purchases use the /secretaria routes", () => {
-  it.each([
-    [["secretaria_basico"], "plan=secretaria_basico&catalog=secretaria_basico"],
-    [["complete_clinic_combo"], "plan=complete_clinic_combo&catalog=complete_clinic_combo"],
-    [
-      ["precheck_basic", "secretaria_basico"],
-      "plan=precheck_basic&catalog=precheck_basic%2Csecretaria_basico",
-    ],
-  ])("sends %j to /secretaria/cadastro", (catalogIds, query) => {
-    const plan = query.split("&")[0].replace("plan=", "");
-    expect(anonymousCheckoutRoute({ origem: null, plan, catalogIds })).toBe(`/secretaria/cadastro?${query}`);
-  });
-
+// The /secretaria vs /cadastro signup table moved to accountGateRoutes(...).newAccount
+// in offer-routing.test.ts: the anonymous CTA now always goes through /assinar first.
+describe("anonymousCheckoutRoute for secretarIA plans", () => {
   it("still sends a visitor from the console to /login, whatever the plan", () => {
     expect(
       anonymousCheckoutRoute({ origem: CONSOLE_ORIGIN, plan: "secretaria_basico", catalogIds: ["secretaria_basico"] }),
     ).toBe("/login?next=%2F%23planos&origem=console");
   });
 
-  it("keeps a PreCheck-only purchase on /cadastro", () => {
+  it("sends a secretarIA purchase to /assinar with allow-listed values only", () => {
     expect(
-      anonymousCheckoutRoute({ origem: null, plan: "precheck_advanced", catalogIds: ["precheck_advanced"] }),
-    ).toBe("/cadastro?plan=precheck_advanced&catalog=precheck_advanced");
+      anonymousCheckoutRoute({ origem: null, plan: "secretaria_basico", catalogIds: ["secretaria_basico", "evil"] }),
+    ).toBe("/assinar?plan=secretaria_basico&catalog=secretaria_basico");
+  });
+
+  it("sends an unknown plan to the bare /assinar", () => {
+    expect(anonymousCheckoutRoute({ origem: null, plan: "constructor", catalogIds: [] })).toBe("/assinar");
   });
 });
 
@@ -88,6 +81,12 @@ describe("checkoutErrorMessage", () => {
     );
   });
 
+  it("explains a staff member without billing rights (403 billing_role_required)", () => {
+    expect(checkoutErrorMessage(403, "billing_role_required")).toBe(
+      "Só o responsável pela clínica pode contratar.",
+    );
+  });
+
   it("explains the test clinic refusal (403 test_tenant_billing_disabled)", () => {
     expect(checkoutErrorMessage(403, "test_tenant_billing_disabled")).toBe(
       "Esta é uma clínica de teste: a contratação pelo site está desativada.",
@@ -105,5 +104,21 @@ describe("checkoutErrorMessage", () => {
     expect(checkoutErrorMessage(502, "stripe_error")).toBe(
       "Não foi possível iniciar o checkout. Tente novamente.",
     );
+  });
+});
+
+// Who the card's mount read looks up an entitlement for: a clinic session (a tenant, not
+// an admin) buying for its OWN clinic. Everyone else sees the card's ordinary checkout.
+describe("isClinicBuyer", () => {
+  it("a session with a clinic that is not an admin is a clinic buyer", () => {
+    expect(isClinicBuyer({ tenantId: "t-1", role: "manager" })).toBe(true);
+    expect(isClinicBuyer({ tenantId: "t-1", role: "doctor" })).toBe(true);
+  });
+
+  it("no session, an admin, or a session without a clinic is not", () => {
+    expect(isClinicBuyer(null)).toBe(false);
+    expect(isClinicBuyer({ tenantId: "", role: "admin" })).toBe(false);
+    expect(isClinicBuyer({ tenantId: "t-1", role: "admin" })).toBe(false);
+    expect(isClinicBuyer({ tenantId: "", role: "manager" })).toBe(false);
   });
 });

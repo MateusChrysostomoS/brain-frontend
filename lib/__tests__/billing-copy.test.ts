@@ -22,7 +22,13 @@ describe("billing copy", () => {
   });
 
   it("uses Portuguese for plans and patient billing", () => {
-    expect(billingPlanLabel("secretaria_basico", "precheck_basic")).toBe("secretarIA Básico + PreCheck Básico");
+    expect(billingPlanLabel("secretaria_basico", "precheck_basic")).toBe("secretarIA Mensal + PreCheck Básico");
     expect(billingLimitDisplay("billable_patients", 0).label).toBe("Pacientes com cobrança");
+  });
+
+  it("names the yearly and bundle offers, including the legacy bundle alias", () => {
+    expect(billingPlanLabel("secretaria_anual")).toBe("secretarIA Anual");
+    expect(billingPlanLabel("complete_clinic_combo")).toBe("PreCheck + secretarIA");
+    expect(billingPlanLabel("brain-completo")).toBe("PreCheck + secretarIA");
   });
 });

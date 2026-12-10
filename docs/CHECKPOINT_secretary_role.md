@@ -1,5 +1,7 @@
 # CHECKPOINT — papel `secretary` no portal (frontend)
 
+> **Atualização 2026-12-09 (TASK-115):** o período de teste saiu do funil e a rota `/app/reativar` citada abaixo não existe mais; leia essa menção como histórico. Ver `CHECKPOINT_TASK115_FUNIL_COMPRA.md`.
+
 **Rodada:** 2026-08-14 · **Estado:** BUILT + validado (`tsc.cmd --noEmit` limpo, 116 vitest
 verdes, `npm run build` limpo) · **NÃO commitado, NÃO deployado.**
 

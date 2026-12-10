@@ -1,5 +1,7 @@
 # CHECKPOINT — pagamento sem bloqueio do Portal (parte do brain-frontend)
 
+> **Atualização 2026-12-09 (TASK-115):** o período de teste saiu do funil. `/app/reativar`, `CheckoutTrialNotice` e a etapa `test_window` do cadastro citados abaixo não existem mais; leia essas menções como histórico. Ver `CHECKPOINT_TASK115_FUNIL_COMPRA.md`.
+
 TASK-093, Plano 1 (Task 7 + item 4 do adendo de 2026-11-24 + parte desta repo da Task 8).
 Estado: **LOCAL** — commitado na branch `task/TASK-093-pagamento-portal`, **não** enviado, **não** deployado.
 Desenho completo: `tasks/TASK-093/DESIGN.md` e `plans/PLANO_1_BRAIN_E_PORTAL.md` (no repo de orquestração BRAIN).
@@ -20,7 +22,7 @@ Desenho completo: `tasks/TASK-093/DESIGN.md` e `plans/PLANO_1_BRAIN_E_PORTAL.md`
    (`Entitlements.status`) lista `unpaid`.
 
 3. **Links trocados (decisão do dono, 2026-11-25).** Uma compra que inclui a secretarIA (`secretaria*` ou o combo,
-   mesmo teste de `catalogRequiresWhatsappCoexistence`) agora vai para `/secretaria/cadastro` (`anonymousCheckoutRoute`
+   mesmo teste de `catalogIncludesSecretaria`) agora vai para `/secretaria/cadastro` (`anonymousCheckoutRoute`
    em `lib/checkout-cta.ts`) e, depois do cupom de cortesia, para `/secretaria/checkout/sucesso?courtesy=1`
    (`courtesySuccessRoute`, usado em `SummaryStep`). **PreCheck puro continua** em `/cadastro` e `/checkout/sucesso`.
    O visitante vindo do console continua indo para `/login`. Testes em `lib/__tests__/checkout-cta.test.ts`.

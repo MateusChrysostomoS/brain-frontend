@@ -9,7 +9,8 @@
 // signal there is; a same-origin cookie session is already found by
 // ensureSession() before this is ever asked.
 
-import { catalogRequiresWhatsappCoexistence } from "./manage-api";
+import { catalogIncludesSecretaria } from "./manage-api";
+import { assinarPath, parseOffer } from "./offer-routing";
 
 export const CONSOLE_ORIGIN = "console";
 export const PLANS_NEXT_PATH = "/#planos";
@@ -23,22 +24,20 @@ export function anonymousCheckoutRoute(input: {
     const params = new URLSearchParams({ next: PLANS_NEXT_PATH, origem: CONSOLE_ORIGIN });
     return `/login?${params.toString()}`;
   }
-  const params = new URLSearchParams({ plan: input.plan, catalog: input.catalogIds.join(",") });
-  return `${signupPath(input.catalogIds)}?${params.toString()}`;
+  // Everyone else answers "already have an account?" at /assinar first; the values
+  // are re-checked against the offer allow-list there (offer-routing.ts).
+  return assinarPath(parseOffer(new URLSearchParams({ plan: input.plan, catalog: input.catalogIds.join(",") })));
 }
 
 // TASK-093: the Brain hosts the signup and the Stripe return pages of BOTH products,
 // but a purchase that carries the secretarIA uses the secretarIA-labelled routes
 // (/secretaria/...). They re-export the same pages as /cadastro and /checkout/*, which
 // stay for PreCheck and for every link already issued (e-mails, Stripe return URLs).
+// The signup route choice lives in offer-routing.ts (accountGateRoutes).
 const SECRETARIA_BASE = "/secretaria";
 
 function isSecretariaPurchase(catalogIds: string[]): boolean {
-  return catalogRequiresWhatsappCoexistence(catalogIds);
-}
-
-function signupPath(catalogIds: string[]): string {
-  return isSecretariaPurchase(catalogIds) ? `${SECRETARIA_BASE}/cadastro` : "/cadastro";
+  return catalogIncludesSecretaria(catalogIds);
 }
 
 // Where the signup wizard goes after a courtesy-coupon activation (no Stripe round trip).
@@ -47,11 +46,22 @@ export function courtesySuccessRoute(catalogIds: string[]): string {
   return `${base}?courtesy=1`;
 }
 
+// True for a clinic session (a tenant, not an admin) buying for its OWN clinic: the only
+// buyer a plan card looks an entitlement up for, to decide between a checkout and an
+// add-product. No session, an admin or a session without a clinic just sees the ordinary
+// checkout.
+export function isClinicBuyer(session: { tenantId: string; role: string } | null): boolean {
+  return Boolean(session && session.tenantId && session.role !== "admin");
+}
+
 // `detail` is ManageApiError.message — FastAPI's `detail` string (a stable code).
 export function checkoutErrorMessage(status: number, detail: string): string {
   // A live subscription already exists; decideCta normally routes to add-product first.
   if (status === 409 && detail === "has_active_subscription") {
     return "Sua clínica já tem uma assinatura ativa. Recarregue a página para adicionar outro produto a ela.";
+  }
+  if (status === 403 && detail === "billing_role_required") {
+    return "Só o responsável pela clínica pode contratar.";
   }
   if (status === 403 && detail === "test_tenant_billing_disabled") {
     return "Esta é uma clínica de teste: a contratação pelo site está desativada.";

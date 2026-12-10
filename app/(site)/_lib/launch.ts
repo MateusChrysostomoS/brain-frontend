@@ -11,16 +11,15 @@
 // boolean, but every purchasable card on the site routes its CTA through ONE
 // component (PlanCheckoutCta), so a global flag also blocked PreCheck — which
 // is on sale. Commercially the two products launch independently: only
-// secretarIA still waits (its WhatsApp Coexistence approval is what is not
-// ready), PreCheck sells today. So the gate now asks "does THIS purchase carry
-// secretarIA?" via isPurchaseGated below, never "is the site launched?".
+// secretarIA still waits (since 2026-12-09 its clinics are test clinics, created
+// in the admin), PreCheck sells today. So the gate now asks "does THIS purchase
+// carry secretarIA?" via isPurchaseGated below, never "is the site launched?".
 //
 // Deliberately NOT gated (out of scope — these serve clinics that already
 // bought, which the gate cannot produce but which must keep working): the
-// /app/reativar subscription reactivation, the admin "Modo médico"
-// impersonation, and the billing portal.
+// admin "Modo médico" impersonation and the billing portal.
 
-import { catalogRequiresWhatsappCoexistence } from "@/lib/manage-api";
+import { catalogIncludesSecretaria } from "@/lib/manage-api";
 
 // Flip to true on the day secretarIA actually goes on sale. That single edit
 // restores unrestricted checkout everywhere — no other code change.
@@ -29,12 +28,12 @@ export const PRODUCT_LAUNCHED = false;
 // True when a purchase carrying these catalog ids must be intercepted by the
 // waitlist instead of reaching /cadastro or Stripe Checkout.
 //
-// Reuses catalogRequiresWhatsappCoexistence — the same "is this purchase
-// secretarIA-bearing?" test CheckoutTrialNotice already trusts, mirroring
-// brain-api's catalog semantics (every `secretaria*` plan + the combo). A
+// Reuses catalogIncludesSecretaria — the "is this purchase
+// secretarIA-bearing?" test, mirroring brain-api's catalog semantics (every
+// `secretaria*` plan + the combo). A
 // PreCheck-only purchase (precheck_basic / precheck_advanced, and any add-on
 // bought alongside them) is never gated.
 export function isPurchaseGated(catalogIds: string[]): boolean {
   if (PRODUCT_LAUNCHED) return false;
-  return catalogRequiresWhatsappCoexistence(catalogIds);
+  return catalogIncludesSecretaria(catalogIds);
 }

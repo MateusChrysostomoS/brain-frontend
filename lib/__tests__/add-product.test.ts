@@ -6,8 +6,10 @@ import {
   decideCta,
   describeCharge,
   describePlans,
+  LIVE_SUBSCRIPTION_STATUSES,
   needsBillingPortal,
   planFamily,
+  SWITCH_PLAN_MESSAGE,
   type AddProductState,
 } from "../add-product";
 
@@ -32,8 +34,9 @@ describe("planFamily", () => {
 });
 
 describe("decideCta", () => {
-  const onlySecretaria = { precheck: false, secretaria: true, status: "active" };
-  const onlyPrecheck = { precheck: true, secretaria: false, status: "active" };
+  const onlySecretaria = { precheck: false, secretaria: true, status: "active", plan: "secretaria_basico" };
+  const onlyPrecheck = { precheck: true, secretaria: false, status: "active", plan: "precheck_basic" };
+  const yearly = { precheck: false, secretaria: true, status: "active", plan: "secretaria_anual" };
 
   it("offers add-product in both directions for a clinic with exactly one product", () => {
     expect(decideCta(onlySecretaria, "precheck_basic")).toEqual({ kind: "add-product", product: "precheck" });
@@ -42,10 +45,59 @@ describe("decideCta", () => {
 
   it("keeps the normal checkout for a clinic with no product, the same product, both, or the combo card", () => {
     expect(decideCta(null, "precheck_basic")).toEqual({ kind: "checkout" });
-    expect(decideCta({ precheck: false, secretaria: false, status: "inactive" }, "precheck_basic")).toEqual({ kind: "checkout" });
+    expect(decideCta({ precheck: false, secretaria: false, status: "inactive", plan: "free" }, "precheck_basic")).toEqual({ kind: "checkout" });
     expect(decideCta(onlyPrecheck, "precheck_advanced")).toEqual({ kind: "checkout" }); // tier swap is the billing page's job
-    expect(decideCta({ precheck: true, secretaria: true, status: "active" }, "precheck_basic")).toEqual({ kind: "checkout" });
-    expect(decideCta(onlySecretaria, "complete_clinic_combo")).toEqual({ kind: "checkout" });
+    expect(decideCta({ precheck: true, secretaria: true, status: "active", plan: "complete_clinic_combo" }, "precheck_basic")).toEqual({ kind: "checkout" });
+    // A combo card for a clinic WITHOUT a live subscription is still a normal checkout.
+    expect(decideCta({ ...onlySecretaria, status: "canceled" }, "complete_clinic_combo")).toEqual({ kind: "checkout" });
+  });
+
+  // TASK-115: a live subscription cannot become yearly or the combo through a second
+  // checkout or an add-product into a mixed-interval subscription.
+  it("sends a live subscription that wants the yearly plan or the combo to the team", () => {
+    const switchPlan = { kind: "blocked", message: "Para mudar de plano, fale com a equipe." };
+    expect(decideCta(onlyPrecheck, "secretaria_anual")).toEqual(switchPlan);
+    expect(decideCta(onlyPrecheck, "complete_clinic_combo")).toEqual(switchPlan);
+    expect(decideCta(onlySecretaria, "complete_clinic_combo")).toEqual(switchPlan);
+    for (const status of ["trialing", "past_due", "unpaid"]) {
+      expect(decideCta({ ...onlyPrecheck, status }, "secretaria_anual")).toEqual(switchPlan);
+    }
+    expect(SWITCH_PLAN_MESSAGE).toBe("Para mudar de plano, fale com a equipe.");
+  });
+
+  it("a dead subscription buys the yearly plan through the normal checkout", () => {
+    expect(decideCta({ ...onlyPrecheck, status: "canceled" }, "secretaria_anual")).toEqual({ kind: "checkout" });
+    expect(decideCta(null, "secretaria_anual")).toEqual({ kind: "checkout" });
+  });
+
+  // Review fix: a live YEARLY subscription must not get a monthly product added to it
+  // (brain-api has no interval check), whatever card is looked at.
+  it("never adds a monthly product onto a live yearly subscription", () => {
+    const switchPlan = { kind: "blocked", message: "Para mudar de plano, fale com a equipe." };
+    expect(decideCta(yearly, "precheck_basic")).toEqual(switchPlan);
+    expect(decideCta(yearly, "precheck_start")).toEqual(switchPlan);
+    expect(decideCta(yearly, "precheck_advanced")).toEqual(switchPlan);
+    // Every LIVE status gets the yearly block, not the trialing / past-due copy (a
+    // trialing yearly clinic was told to wait for the trial, which then never works).
+    for (const status of ["trialing", "past_due", "unpaid"]) {
+      expect(decideCta({ ...yearly, status }, "precheck_basic")).toEqual(switchPlan);
+    }
+  });
+
+  it("leaves a non-live yearly clinic and monthly clinics as they were", () => {
+    expect(decideCta({ ...yearly, status: "canceled" }, "precheck_basic")).toEqual({ kind: "checkout" });
+    expect(decideCta({ ...yearly, status: "inactive" }, "precheck_basic")).toEqual({ kind: "checkout" });
+    expect(decideCta(onlySecretaria, "precheck_basic")).toEqual({ kind: "add-product", product: "precheck" });
+    expect(decideCta(onlyPrecheck, "secretaria_basico")).toEqual({ kind: "add-product", product: "secretaria" });
+    // The trialing copy still applies to a monthly clinic.
+    expect(decideCta({ ...onlySecretaria, status: "trialing" }, "precheck_basic")).toEqual({
+      kind: "blocked",
+      message: "Disponível quando o período de teste terminar.",
+    });
+  });
+
+  it("lists the live subscription statuses", () => {
+    expect([...LIVE_SUBSCRIPTION_STATUSES].sort()).toEqual(["active", "past_due", "trialing", "unpaid"]);
   });
 
   it("blocks past_due and trialing BEFORE calling the API, with the spec copy", () => {
@@ -102,12 +154,22 @@ describe("describeCharge", () => {
     ]);
   });
 
-  it("says nothing is charged now and explains usage billing for secretarIA", () => {
+  it("says nothing is charged now and explains the per-booking fee for secretarIA", () => {
     const lines = describeCharge("secretaria", { ...charge, amount_due_now_cents: 0 });
     expect(lines[0]).toBe("Nada será cobrado agora.");
     expect(lines[lines.length - 1]).toBe(
-      "A secretarIA é cobrada por uso (pacientes, profissionais e lembretes): o consumo entra na fatura do mês.",
+      "Além da mensalidade, a secretarIA cobra R$ 5 por consulta marcada por ela, na mesma fatura.",
     );
+    // The retired per-patient / per-professional / per-reminder billing is never promised.
+    expect(lines.join(" ")).not.toMatch(/pacientes|profissionais|lembretes/);
+  });
+
+  it("keeps the proration lines unchanged for secretarIA", () => {
+    expect(describeCharge("secretaria", charge)).toEqual([
+      "Cobraremos R$ 45,00 agora, proporcional ao restante do ciclo atual, no cartão da assinatura.",
+      "Sua próxima fatura, em 15/10/2026, será de R$ 90,00, na mesma assinatura.",
+      "Além da mensalidade, a secretarIA cobra R$ 5 por consulta marcada por ela, na mesma fatura.",
+    ]);
   });
 
   it("omits what the API did not give, and never invents a date", () => {

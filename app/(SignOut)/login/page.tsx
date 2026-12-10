@@ -11,8 +11,10 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 
-import { login, loginPersonalAccount, selectPersonalClinic } from "@/lib/manage-api";
+import { login, loginPersonalAccount, ManageApiError, selectPersonalClinic } from "@/lib/manage-api";
 import { loginClinicDestination, rememberClinicDestination } from "@/lib/new-clinic";
+import { plansDestination } from "@/lib/offer-routing";
+import { shouldUseLegacyLogin } from "@/lib/plans-access";
 import { forgetResetToken, rememberLoginEmail, takeLoginEmail } from "@/lib/password-reset-memory";
 import { withConsoleOrigin } from "@/lib/console-return";
 import { postLoginRoute, safeNextPath } from "@/lib/safe-next";
@@ -57,6 +59,9 @@ function LoginInner() {
     ? "Senha redefinida com sucesso. Faça login com a nova senha."
     : "";
   const creationDestination = loginClinicDestination(search.get("next"));
+  // TASK-115: the purchase funnel's "yes, I have an account" lands here with
+  // next=/app/planos?…; rebuilt from allow-listed values only (offer-routing).
+  const plansNext = plansDestination(search.get("next"));
 
   // --- Handlers ---
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -72,6 +77,19 @@ function LoginInner() {
         rememberClinicDestination(creationDestination);
         await loginPersonalAccount(email.trim(), password);
         router.push(creationDestination);
+        return;
+      }
+      if (plansNext) {
+        // Account login first: the legacy login refuses multi-clinic accounts.
+        // /app/planos then picks the clinic. Fall back to the legacy login only
+        // when the account login cannot serve this account at all.
+        try {
+          await loginPersonalAccount(email.trim(), password);
+        } catch (err) {
+          if (!(err instanceof ManageApiError && shouldUseLegacyLogin(err.status, err.message))) throw err;
+          await login(email.trim(), password);
+        }
+        router.push(plansNext);
         return;
       }
       if (search.get("conta") === "pessoal") {
@@ -124,10 +142,16 @@ function LoginInner() {
       belowCard={
         <>
           <div className="login-divider">ou</div>
-          <p className="login-help">
-            Sua clínica ainda não usa a Brain?{" "}
-            <Link href="/#contato">Agendar demonstração</Link>
-          </p>
+          {plansNext ? (
+            <p className="login-help">
+              Usa o PreCheck e não consegue entrar? <Link href="/#contato">Não consigo entrar</Link>
+            </p>
+          ) : (
+            <p className="login-help">
+              Sua clínica ainda não usa a Brain?{" "}
+              <Link href="/#contato">Agendar demonstração</Link>
+            </p>
+          )}
         </>
       }
     >

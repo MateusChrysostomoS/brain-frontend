@@ -1,0 +1,120 @@
+/* =====================================================================
+   /app/planos — page-local styles layered on ../dashboard-shell.css (.panel,
+   .panel-head, .dash-loading) and the global brand-ds.css tokens (.tag, .btn).
+   ===================================================================== */
+
+.planos-clinic {
+  margin-top: 8px;
+  font-size: 14px;
+}
+
+.planos-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 8px;
+}
+@media (max-width: 1080px) {
+  .planos-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 700px) {
+  .planos-grid { grid-template-columns: 1fr; }
+}
+
+.planos-card {
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-xl);
+  padding: 22px;
+  box-shadow: var(--shadow-sm);
+}
+.planos-card.is-highlighted {
+  border-color: var(--brand);
+  box-shadow: var(--shadow-md);
+  background: color-mix(in oklab, var(--brand-tint) 30%, var(--surface));
+}
+
+.planos-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 28px;
+  margin-bottom: 10px;
+}
+
+.planos-name {
+  font-family: var(--font-serif);
+  font-size: 21px;
+  font-weight: 600;
+}
+.planos-tagline {
+  font-size: 13.5px;
+  margin-top: 4px;
+}
+
+.planos-amount {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  margin: 14px 0 4px;
+}
+.planos-amount .v {
+  font-family: var(--font-serif);
+  font-size: 30px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+.planos-amount .u {
+  font-size: 13.5px;
+  color: var(--ink-faint);
+}
+
+.planos-note {
+  font-size: 12.5px;
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+.planos-discount {
+  font-size: 12.5px;
+  color: var(--accent-amber);
+  font-weight: 600;
+  margin-top: 2px;
+}
+
+.planos-feats {
+  flex: 1;
+  margin: 14px 0 18px;
+  padding-left: 18px;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--ink-soft);
+}
+
+.planos-action {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.planos-message {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--ink-soft);
+}
+
+.planos-clinics {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.planos-alert {
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--danger, #c0392b);
+  margin: 12px 0 0;
+}

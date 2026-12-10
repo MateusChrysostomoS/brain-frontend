@@ -1,65 +1,61 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { EMPTY_ANSWERS, type StepId, type WizardAnswers } from "../types";
-import { resolvePlan } from "../plans";
+// The /cadastro transition table. It decides whether a buyer sees the add-ons step before
+// paying. No plan has a test period (owner decision 2026-12-09) and the secretarIA's
+// WhatsApp does not work yet (same date), so there are no WhatsApp questions and nothing
+// sits between the contact data (or the add-ons) and the summary.
 
-async function load(whatsapp: boolean) {
-  vi.resetModules();
-  vi.doMock("@/lib/whatsapp-flag", () => ({ WHATSAPP_ENABLED: whatsapp }));
-  return import("../steps");
+import { describe, expect, it } from "vitest";
+import { PROGRESS_LABEL, nextStepId, stepProgress } from "../steps";
+import { resolvePlan, type ResolvedPlan } from "../plans";
+import type { StepId } from "../types";
+
+function plan(id: string): ResolvedPlan {
+  const resolved = resolvePlan(new URLSearchParams({ plan: id }));
+  if (!resolved) throw new Error(`unknown plan ${id}`);
+  return resolved;
 }
 
-const plan = (id: string) => resolvePlan(new URLSearchParams({ plan: id }))!;
+const monthly = plan("secretaria_basico");
+const yearly = plan("secretaria_anual");
+const combo = plan("complete_clinic_combo");
+const precheck = plan("precheck_basic");
 
-async function walk(whatsapp: boolean, planId: string, answers: WizardAnswers = EMPTY_ANSWERS) {
-  const { nextStepId } = await load(whatsapp);
-  const path: StepId[] = ["contact"];
-  while (path.at(-1) !== "summary" && path.length < 12) {
-    path.push(nextStepId(path.at(-1)!, answers, plan(planId)));
-  }
-  return path;
-}
-
-afterEach(() => vi.doUnmock("@/lib/whatsapp-flag"));
-
-describe("wizard path with WhatsApp off", () => {
-  it("goes contact -> add-ons -> summary for the secretarIA", async () => {
-    expect(await walk(false, "secretaria_basico")).toEqual(["contact", "addons", "summary"]);
+describe("nextStepId", () => {
+  it("goes from the plan choice to the contact data", () => {
+    expect(nextStepId("plan", monthly)).toBe("contact");
+    expect(nextStepId("plan", precheck)).toBe("contact");
   });
-  it("goes straight to the summary for PreCheck", async () => {
-    expect(await walk(false, "precheck_basic")).toEqual(["contact", "summary"]);
+
+  it("offers the add-ons to secretarIA monthly and yearly right after the contact data", () => {
+    expect(nextStepId("contact", monthly)).toBe("addons");
+    expect(nextStepId("contact", yearly)).toBe("addons");
   });
-  it("fills the progress bar over the visible steps only", async () => {
-    const { stepProgress } = await load(false);
-    expect(["plan", "contact", "addons", "summary"].map((s) => stepProgress(s as StepId))).toEqual([
-      0,
-      1 / 3,
-      2 / 3,
-      1,
-    ]);
+
+  it("takes PreCheck and the combo straight from the contact data to the summary", () => {
+    expect(nextStepId("contact", precheck)).toBe("summary");
+    expect(nextStepId("contact", plan("precheck_advanced"))).toBe("summary");
+    expect(nextStepId("contact", combo)).toBe("summary");
+  });
+
+  it("ends at the summary", () => {
+    expect(nextStepId("addons", monthly)).toBe("summary");
+    expect(nextStepId("addons", yearly)).toBe("summary");
+    expect(nextStepId("summary", combo)).toBe("summary");
   });
 });
 
-describe("wizard path with WhatsApp on", () => {
-  it("walks every questionnaire screen for the secretarIA", async () => {
-    const answers: WizardAnswers = { ...EMPTY_ANSWERS, whatsappUsage: "none", fbPage: "no" };
-    expect(await walk(true, "secretaria_basico", answers)).toEqual([
-      "contact",
-      "usage",
-      "dedicated_number",
-      "prior_api",
-      "fb_page",
-      "page_creation",
-      "addons",
-      "test_window",
-      "summary",
-    ]);
-  });
-  it("still skips the questionnaire for PreCheck", async () => {
-    expect(await walk(true, "precheck_basic")).toEqual(["contact", "summary"]);
-  });
-  it("keeps the previous progress positions", async () => {
-    const { stepProgress } = await load(true);
-    expect(stepProgress("prior_api")).toBe(4 / 9);
+describe("progress bar", () => {
+  const flow: StepId[] = ["plan", "contact", "addons", "summary"];
+
+  it("runs from the first step to exactly full at the summary, strictly increasing", () => {
+    expect(stepProgress("plan")).toBe(0);
     expect(stepProgress("summary")).toBe(1);
+    const values = flow.map(stepProgress);
+    expect(values).toEqual([...values].sort((a, b) => a - b));
+    expect(new Set(values).size).toBe(flow.length);
+  });
+
+  it("labels every step, and none of them is a test period or a WhatsApp question", () => {
+    expect(Object.keys(PROGRESS_LABEL).sort()).toEqual([...flow].sort());
+    expect(Object.values(PROGRESS_LABEL).join(" ")).not.toMatch(/teste|whatsapp|facebook/i);
   });
 });

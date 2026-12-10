@@ -1,8 +1,8 @@
 "use client";
 
 // AddonsStep — Task 1a: optional add-on selection shown right before the summary/
-// checkout step, ONLY for a secretarIA purchase (CadastroWizard gates entry into
-// this step by plan.planId; see nextAfterEligibility). Renders one toggle card per
+// checkout step, ONLY for secretarIA monthly/yearly (entry into this step is gated
+// by plan.planId; see ../lib/steps.ts). Renders one toggle card per
 // add-on the backend currently reports as `available: true` (GET
 // /public/checkout-config). If that config hasn't been deployed yet (missing/empty
 // `addons`), or none of the two known ids are available, the step calls onSkip —

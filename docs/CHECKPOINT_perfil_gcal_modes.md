@@ -1,5 +1,7 @@
 # CHECKPOINT — Meu Perfil (conclusão) + modos de integração Google Calendar
 
+> **Update 2026-12-09 (TASK-115):** the secretarIA WhatsApp does not work and was removed from the sites: the WhatsApp/Facebook/Meta questions of the signup wizard and of "create clinic", their submission and the WhatsApp-activation client no longer exist in this repo; read those mentions as history. Only "WhatsApp em breve" remains. See `CHECKPOINT_TASK115_FUNIL_COMPRA.md`.
+
 Date: 2026-08-01. State: **frontend DONE** for both rounds described below; pending a live
 e2e pass against a dev mesh running the new secretarIA backend endpoints this round
 consumes (`google_calendar_mode`, `POST .../professionals/{id}/calendar` — shipped and

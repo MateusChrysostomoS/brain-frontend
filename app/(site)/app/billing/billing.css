@@ -94,19 +94,6 @@
   align-items: center;
   gap: 24px;
 }
-.billing-trial-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding-block: 12px;
-  font-size: 14px;
-  line-height: 1.5;
-  text-align: right;
-  color: var(--brand-ink);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.billing-trial-link:focus-visible { outline: 2px solid var(--brand); outline-offset: 4px; }
 
 /* Inline alert under the "Gerenciar assinatura" button — mirrors the ssoError
    pattern used on /app (role="alert", small red copy). */
@@ -170,8 +157,7 @@
   margin-top: 6px;
 }
 
-/* Avulso top-up credits callout — brand-tinted, same recipe as cadastro.css's
-   .cad-testwindow-highlight. */
+/* Avulso top-up credits callout — brand-tinted. */
 .pc-credits {
   margin-top: 16px;
   padding: 12px 14px;
@@ -264,7 +250,6 @@
 
 @media (max-width: 720px) {
   .billing-actions { flex-direction: column; align-items: flex-start; gap: 16px; }
-  .billing-trial-link { text-align: left; }
   .sub-summary-row {
     flex-direction: column;
     align-items: flex-start;

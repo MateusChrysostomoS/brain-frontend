@@ -1,5 +1,7 @@
 # Retirement of the clinic product portal (2026-10-05)
 
+> **Update 2026-12-09 (TASK-115):** the test period was removed from the funnel. `/app/reativar`, `CheckoutTrialNotice` and the `test_window` wizard step named below no longer exist; read those mentions as history. See `CHECKPOINT_TASK115_FUNIL_COMPRA.md`.
+
 ## Scope and state
 
 Implementation validated. Commit and push to `main` authorized by the owner on 2026-10-05.

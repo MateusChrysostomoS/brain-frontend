@@ -8,8 +8,7 @@
 // or when the resolved payload reports precheck_enabled: false (the tenant's
 // plan isn't a PreCheck plan at all).
 //
-// Two actions live here, each owning its own pending/error state (mirrors
-// ../../reativar/_components/RestartButton.tsx):
+// Two actions live here, each owning its own pending/error state:
 //   - "Comprar mais pré-consultas" -> a quantity field + POST
 //     /billing/precheck/topup -> full-page redirect to the returned Stripe
 //     Checkout URL. Avulso pré-consultas are priced PER UNIT, so HOW MANY is
@@ -64,7 +63,7 @@ const PRECHECK_TIERS: readonly { id: PrecheckTierPlanId; label: string }[] = [
 ];
 
 // Formats an ISO date string as a Brazilian date (DD/MM/AAAA); the raw string
-// if it fails to parse — mirrors reativar/page.tsx's own formatDate helper.
+// if it fails to parse.
 function formatDatePtBR(iso: string): string {
   try {
     return new Date(iso).toLocaleDateString("pt-BR", {
