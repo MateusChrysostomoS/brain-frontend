@@ -25,7 +25,7 @@ describe("privacyPolicyHref", () => {
 
 describe("PRIVACY_VERSION", () => {
   it("is the date of the accepted text", () => {
-    expect(PRIVACY_VERSION).toBe("2026-12-07");
+    expect(PRIVACY_VERSION).toBe("2026-12-10");
   });
 });
 

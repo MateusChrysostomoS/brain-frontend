@@ -90,11 +90,19 @@ describe("WhatsApp is switched off", () => {
   });
 
   it("does not link the billing screen to the activation test page", () => {
-    // loading, loadError, entitlements
+    // loading, loadError, entitlements, session (TASK-116: only a gestor sees the plan)
     state.values = [
       false,
       null,
-      { clinicName: "C", plan: "secretaria_basico", status: "active", addons: {}, limits: {} },
+      {
+        clinicName: "C",
+        plan: "secretaria_basico",
+        status: "active",
+        addons: {},
+        limits: {},
+        canManageBilling: true,
+      },
+      { accountUserId: "u1", role: "tenant_owner", isOwner: true },
     ];
     const markup = render(BillingPage, {});
     expect(markup).toContain("Gerenciar assinatura");

@@ -568,14 +568,14 @@ describe("acceptPrivacyPolicy", () => {
     const session = makeSession({ token: "tok1" });
     fetchMock.mockResolvedValueOnce(mockResponse(204, null));
 
-    await expect(api.acceptPrivacyPolicy(session, "2026-12-07")).resolves.toBeUndefined();
+    await expect(api.acceptPrivacyPolicy(session, "2026-12-10")).resolves.toBeUndefined();
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const call = fetchMock.mock.calls[0];
     expect(call[0]).toBe("/billing/privacy-acceptance");
     expect(call[1].method).toBe("POST");
     expect(call[1].headers.Authorization).toBe("Bearer tok1");
-    expect(call[1].body).toBe('{"version":"2026-12-07"}');
+    expect(call[1].body).toBe('{"version":"2026-12-10"}');
   });
 });
 

@@ -132,7 +132,7 @@ describe.each([
     const tree = await load(query);
     await acceptButton(tree).props.onClick();
 
-    expect(harness.acceptPrivacyPolicy).toHaveBeenCalledWith(session, "2026-12-07");
+    expect(harness.acceptPrivacyPolicy).toHaveBeenCalledWith(session, "2026-12-10");
     expect(locationReplace).toHaveBeenCalledWith("https://portal.example/");
   });
 });

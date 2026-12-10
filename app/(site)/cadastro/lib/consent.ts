@@ -4,7 +4,7 @@
 import { normalizeBrainMessageUrl } from "@/lib/console-return";
 
 // Date of the privacy text being accepted; brain-api records it as sent.
-export const PRIVACY_VERSION = "2026-12-07";
+export const PRIVACY_VERSION = "2026-12-10";
 
 // The longest "Aceitar e entrar" waits for the acceptance to be recorded.
 const ACCEPT_TIMEOUT_MS = 5000;
