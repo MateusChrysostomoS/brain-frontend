@@ -39,8 +39,11 @@
 export const PRECHECK_QUOTA = { start: 50, basic: 100, advanced: 300 } as const;
 
 // The per-booking fee that every secretarIA-bearing offer charges on top of its
-// fixed price.
-export const SECRETARIA_USAGE_NOTE = "+ R$ 5 por consulta marcada pela secretarIA";
+// fixed price, billed monthly. The ONE place the amount lives: the usage note, the
+// "Como a cobrança funciona" block of /app/billing (lib/plan-explanation.ts) and the
+// add-product confirmation (lib/add-product.ts) all read it from here.
+export const SECRETARIA_APPOINTMENT_FEE = "R$ 5";
+export const SECRETARIA_USAGE_NOTE = `+ ${SECRETARIA_APPOINTMENT_FEE} por consulta marcada pela secretarIA`;
 
 // Yearly versus twelve monthly payments: 12 x 149,99 - 1.498,89 = 300,99.
 export const ANNUAL_DISCOUNT_NOTE = "mais de R$ 300 de desconto";

@@ -27,6 +27,7 @@ import {
   ManageApiError,
 } from "@/lib/manage-api";
 import { BRAIN_MESSAGE_URL, consoleReturnFor, normalizeBrainMessageUrl, type ConsoleReturn } from "@/lib/console-return";
+import { paymentProblemCopy, readPaymentProblem, type PaymentProblem } from "@/lib/payment-problem";
 import { PRIVACY_VERSION, acceptThenEnter, privacyPolicyHref } from "../../cadastro/lib/consent";
 import "../checkout.css";
 
@@ -125,6 +126,8 @@ function CheckoutSucessoInner() {
     sessionId || cortesia ? "polling" : "missing-session",
   );
   const [accepting, setAccepting] = useState(false);
+  // Why the first charge failed (owner, 2026-12-11), a known code or null.
+  const [failReason, setFailReason] = useState<PaymentProblem | null>(null);
 
   // The unified portal owns clinical access and its own session restoration.
   function enterPortal() {
@@ -169,6 +172,7 @@ function CheckoutSucessoInner() {
 
         if (status.status === "failed") {
           stop();
+          setFailReason(readPaymentProblem(status.reason));
           setView("failed");
           return;
         }
@@ -229,7 +233,9 @@ function CheckoutSucessoInner() {
     };
   }, [sessionId, cortesia]);
 
-  return <CheckoutShell>{renderView(view, cortesia, accepting, acceptAndEnter)}</CheckoutShell>;
+  return (
+    <CheckoutShell>{renderView(view, cortesia, accepting, acceptAndEnter, failReason)}</CheckoutShell>
+  );
 }
 
 function renderView(
@@ -237,6 +243,7 @@ function renderView(
   cortesia: boolean,
   accepting: boolean,
   onAccept: () => Promise<void>,
+  failReason: PaymentProblem | null,
 ): ReactNode {
   const tituloOk = cortesia ? "Tudo pronto!" : "Sua assinatura está configurada";
   // Built from the configured Portal address only: no token, e-mail or checkout
@@ -285,30 +292,29 @@ function renderView(
         </>
       );
 
-    case "failed":
+    // The first charge did not go through: say why and what to do (owner, 2026-12-11) —
+    // the reason is a small code from brain-api, never Stripe's text.
+    case "failed": {
+      const copy = paymentProblemCopy(failReason, "signup");
       return (
         <>
           <span className="checkout-icon" aria-hidden="true">
-            ✕
+            {failReason === "processing" ? "⏳" : "⚠️"}
           </span>
           <h1 className="h-sec" style={{ fontSize: 22 }}>
-            Não foi possível confirmar o pagamento
+            {copy.title}
           </h1>
-          <p className="muted mt-s">
-            Algo deu errado ao ativar sua conta. Fale com a nossa equipe
-            informando o e-mail usado na compra — vamos resolver rapidamente.
-          </p>
-          <p className="muted mt-s">
-            Se você recebeu um e-mail da Brain para concluir o pagamento, use o link dele em até 23
-            horas.
-          </p>
-          <div className="checkout-actions">
-            <Link href="/#contato" className="btn btn--primary">
-              Falar com a Brain
-            </Link>
-          </div>
+          <p className="muted mt-s">{copy.body}</p>
+          {copy.action?.href && (
+            <div className="checkout-actions">
+              <Link href={copy.action.href} className="btn btn--primary">
+                {copy.action.label}
+              </Link>
+            </div>
+          )}
         </>
       );
+    }
 
     case "timeout":
       return (

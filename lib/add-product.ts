@@ -7,6 +7,7 @@
 // preview; nothing here computes a price, and the combo's 15 % discount is never applied
 // (decision D3).
 
+import { SECRETARIA_APPOINTMENT_FEE } from "@/app/(site)/_lib/pricing";
 import { formatBRLFromCents } from "./currency";
 import type { AddProductCharge } from "./manage-api";
 
@@ -175,8 +176,10 @@ export function describeCharge(product: ProductFamily, charge: AddProductCharge)
     lines.push("O valor total da próxima fatura ainda não está disponível.");
   }
   if (product === "secretaria") {
-    // The only usage charge since TASK-115: R$ 5 per appointment the secretarIA books.
-    lines.push("Além da mensalidade, a secretarIA cobra R$ 5 por consulta marcada por ela, na mesma fatura.");
+    // The only usage charge since TASK-115: a fee per appointment the secretarIA books.
+    lines.push(
+      `Além da mensalidade, a secretarIA cobra ${SECRETARIA_APPOINTMENT_FEE} por consulta marcada por ela, na mesma fatura.`,
+    );
   }
   return lines;
 }

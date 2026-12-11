@@ -27,6 +27,7 @@ import {
 } from "@/lib/manage-api";
 import { billingLimitDisplay, billingPlanLabel, billingAddonLabel, humanizeBillingStatus } from "@/lib/billing-copy";
 import { billingClinicHref, canSeeBilling, readBillingClinics, type BillingClinic } from "@/lib/billing-clinics";
+import { explainPlan } from "@/lib/plan-explanation";
 import { PendingPaymentNotice } from "./_components/PendingPaymentNotice";
 import { PrecheckBillingSection } from "./_components/PrecheckBillingSection";
 import "../dashboard-shell.css";
@@ -124,6 +125,7 @@ export default function BillingPage() {
     ? Object.entries(ent.addons).filter(([, active]) => active)
     : [];
   const limitEntries = ent ? Object.entries(ent.limits).map(([key, value]) => ({ key, ...billingLimitDisplay(key, value) })) : [];
+  const explanation = ent ? explainPlan(ent.plan, ent.precheckPlan) : [];
 
   return (
     <>
@@ -257,6 +259,28 @@ export default function BillingPage() {
                     </div>
                   ))}
                 </div>
+              </div>
+            )}
+
+            {/* --- How the plan is charged: fixed price, R$ 5 per appointment the secretarIA
+                books (monthly, on the yearly plan too) and what is never charged. Amounts
+                come from the site's pricing source (lib/plan-explanation.ts). --- */}
+            {explanation.length > 0 && (
+              <div className="sub-block">
+                <h2 className="sub-block-title">Como a cobrança funciona</h2>
+                {explanation.map((section) => (
+                  <div key={section.title} className="charge-explainer">
+                    <h3 className="charge-explainer-title">{section.title}</h3>
+                    <ul className="tick-list">
+                      {section.lines.map((line) => (
+                        <li key={line} className="ok">
+                          <BrandIcon name="check" />
+                          {line}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
               </div>
             )}
 

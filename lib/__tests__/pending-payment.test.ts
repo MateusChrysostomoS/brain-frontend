@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { checkoutErrorMessage } from "../checkout-cta";
 import type { Session } from "../manage-api";
-import { formatPaymentDeadline, pollPendingPayment } from "../pending-payment";
+import { formatPaymentDeadline, pollPendingPayment, type PaymentNotice } from "../pending-payment";
 
 type ManageApiModule = typeof import("../manage-api");
 
@@ -26,31 +26,72 @@ function answer(status: number, body: unknown): Response {
 const session = { token: "tok", tenantId: "t1", email: "a@b.c", role: "manager" } as Session;
 const pending = { url: "https://invoice.stripe.test/i/1", expires_at: "2026-12-11T12:30:00+00:00" };
 
-describe("getPendingPayment", () => {
-  it("reads the Stripe page and the deadline with the session token", async () => {
-    fetchMock.mockResolvedValueOnce(answer(200, { pending }));
+describe("getPaymentNotice", () => {
+  it("reads the Stripe page, the deadline and the reason with the session token", async () => {
+    fetchMock.mockResolvedValueOnce(
+      answer(200, { pending: { ...pending, reason: "card_declined" }, problem: "card_declined" }),
+    );
 
-    await expect(api.getPendingPayment(session)).resolves.toEqual({
-      url: pending.url,
-      expiresAt: pending.expires_at,
+    await expect(api.getPaymentNotice(session)).resolves.toEqual({
+      pending: { url: pending.url, expiresAt: pending.expires_at, reason: "card_declined" },
+      problem: "card_declined",
     });
     expect(String(fetchMock.mock.calls[0][0])).toContain("/billing/pending-payment");
   });
 
+  it("a renewal or an expired purchase has a reason but nothing to pay here", async () => {
+    fetchMock.mockResolvedValueOnce(answer(200, { pending: null, problem: "expired" }));
+
+    await expect(api.getPaymentNotice(session)).resolves.toEqual({ pending: null, problem: "expired" });
+  });
+
+  it("an unknown reason is dropped, never shown", async () => {
+    fetchMock.mockResolvedValueOnce(
+      answer(200, { pending: { ...pending, reason: "Your card was declined." }, problem: "x" }),
+    );
+
+    await expect(api.getPaymentNotice(session)).resolves.toEqual({
+      pending: { url: pending.url, expiresAt: pending.expires_at, reason: null },
+      problem: null,
+    });
+  });
+
   it.each([
     ["nothing pending", 200, { pending: null }],
-    ["a brain-api without the route", 404, { detail: "Not Found" }],
-    ["a person without billing rights", 403, { detail: "billing_role_required" }],
     ["a body that is not the contract", 200, {}],
     ["a link that is not https", 200, { pending: { ...pending, url: "javascript:alert(1)" } }],
+  ])("has nothing to pay for %s", async (_name, status, body) => {
+    fetchMock.mockResolvedValueOnce(answer(status, body));
+    await expect(api.getPaymentNotice(session)).resolves.toEqual({ pending: null, problem: null });
+  });
+
+  it.each([
+    ["a brain-api without the route", 404, { detail: "Not Found" }],
+    ["a person without billing rights", 403, { detail: "billing_role_required" }],
   ])("resolves null for %s", async (_name, status, body) => {
     fetchMock.mockResolvedValueOnce(answer(status, body));
-    await expect(api.getPendingPayment(session)).resolves.toBeNull();
+    await expect(api.getPaymentNotice(session)).resolves.toBeNull();
   });
 });
 
 describe("pollPendingPayment", () => {
-  const found = { url: pending.url, expiresAt: pending.expires_at };
+  const found = { url: pending.url, expiresAt: pending.expires_at, reason: null };
+
+  it("waits for a page to pay when told what counts as found", async () => {
+    const nothing = { pending: null, problem: null };
+    const later = { pending: found, problem: null };
+    const read = vi.fn().mockResolvedValueOnce(nothing).mockResolvedValue(later);
+    const wait = vi.fn().mockResolvedValue(undefined);
+
+    await expect(
+      pollPendingPayment<PaymentNotice>(read, {
+        fromCheckout: true,
+        wait,
+        isFound: (n) => Boolean(n?.pending),
+      }),
+    ).resolves.toEqual(later);
+    expect(read).toHaveBeenCalledTimes(2);
+  });
 
   it("asks once when the buyer did not just come from the checkout", async () => {
     const read = vi.fn().mockResolvedValue(null);

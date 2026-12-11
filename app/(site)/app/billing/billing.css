@@ -104,6 +104,18 @@
   color: var(--ink-soft);
 }
 
+/* "Como a cobrança funciona": one small heading per part (fixed price, appointments,
+   what is not charged), each with its tick list. */
+.charge-explainer + .charge-explainer {
+  margin-top: 14px;
+}
+.charge-explainer-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+  margin: 0 0 6px;
+}
+
 /* Share the account shell's available width instead of adding a second main gutter. */
 .billing-content { width: 100%; min-width: 0; }
 .billing-content .panel { min-width: 0; }

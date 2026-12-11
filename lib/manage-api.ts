@@ -30,7 +30,8 @@
 //   POST /auth/password-reset/confirm -> { detail }; 400 invalid token, 422 weak password (confirmPasswordReset)
 
 // inbound-leads.ts imports only types from this module, so there is no runtime cycle.
-import type { PendingPayment } from "./pending-payment";
+import type { PaymentNotice } from "./pending-payment";
+import { readPaymentProblem } from "./payment-problem";
 import { inboundLeadsQuery } from "./inbound-leads";
 
 // ---------------------------------------------------------------------------
@@ -968,6 +969,9 @@ export type OnboardingStatus = {
   // once it has already been exchanged (single use) or before the tenant is
   // ready.
   onboarding_token: string | null;
+  // Only when `failed`: why the first charge did not go through, as a small code. Read it
+  // through `readPaymentProblem` (lib/payment-problem.ts), which drops anything unknown.
+  reason?: string | null;
 };
 
 // GET /public/onboarding-status?session_id=<stripe checkout session id> —
@@ -1141,22 +1145,26 @@ export async function createPortalSession(session: Session): Promise<string> {
   return data.url;
 }
 
-// GET /billing/pending-payment (tenant JWT) -> { pending: { url, expires_at } | null }:
-// Stripe's page of a first charge that was not completed (TASK-115). Optional fetch:
-// resolves null on ANY failure, so it can never break /app/billing.
-export async function getPendingPayment(session: Session): Promise<PendingPayment | null> {
+// GET /billing/pending-payment (tenant JWT) ->
+//   { pending: { url, expires_at, reason } | null, problem }:
+// Stripe's page of a first charge that was not completed (TASK-115), and why the clinic's
+// last payment did not go through (owner, 2026-12-11). Only known reason codes survive
+// (readPaymentProblem). Optional fetch: resolves null on ANY failure, so it can never break
+// /app/billing.
+export async function getPaymentNotice(session: Session): Promise<PaymentNotice | null> {
   try {
-    const data = await manageFetch<{ pending?: { url?: unknown; expires_at?: unknown } | null }>(
-      "/billing/pending-payment",
-      {},
-      session.token,
-    );
+    const data = await manageFetch<{
+      pending?: { url?: unknown; expires_at?: unknown; reason?: unknown } | null;
+      problem?: unknown;
+    }>("/billing/pending-payment", {}, session.token);
     const url = data.pending?.url;
     const expiresAt = data.pending?.expires_at;
-    if (typeof url !== "string" || typeof expiresAt !== "string" || !url.startsWith("https://")) {
-      return null;
-    }
-    return { url, expiresAt };
+    const payable =
+      typeof url === "string" && typeof expiresAt === "string" && url.startsWith("https://");
+    return {
+      pending: payable ? { url, expiresAt, reason: readPaymentProblem(data.pending?.reason) } : null,
+      problem: readPaymentProblem(data.problem),
+    };
   } catch {
     return null;
   }

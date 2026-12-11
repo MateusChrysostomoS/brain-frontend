@@ -167,6 +167,45 @@ describe("Aceitar e entrar", () => {
   });
 });
 
+// Every string on screen, in order.
+function words(node: unknown): string {
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (Array.isArray(node)) return node.map(words).join(" ");
+  if (node && typeof node === "object") return words((node as Node).props?.children);
+  return "";
+}
+
+describe("a first charge that did not go through (owner, 2026-12-11)", () => {
+  it.each([
+    ["card_declined", /O banco recusou o cartão/, "/app/billing"],
+    ["authentication_required", /O banco pediu uma confirmação/, "/app/billing"],
+    ["processing", /em análise/, "/app/billing"],
+    ["expired", /prazo/, "/app/planos"],
+  ])("says why (%s) and where to go next", async (reason, title, href) => {
+    harness.getOnboardingStatus.mockResolvedValue({ status: "failed", reason });
+    const tree = await load("session_id=cs_test_1");
+
+    expect(words(tree)).toMatch(title);
+    expect(words(tree)).not.toMatch(/Algo deu errado/);
+    expect(all(tree, (n) => n.props?.href === href)).toHaveLength(1);
+  });
+
+  it("with no reason, it still does not say 'Algo deu errado'", async () => {
+    harness.getOnboardingStatus.mockResolvedValue({ status: "failed" });
+    const tree = await load("session_id=cs_test_1");
+
+    expect(words(tree)).not.toMatch(/Algo deu errado/);
+    expect(all(tree, (n) => n.props?.href === "/#contato")).toHaveLength(1);
+  });
+
+  it("never shows a reason it does not know", async () => {
+    harness.getOnboardingStatus.mockResolvedValue({ status: "failed", reason: "Your card was declined." });
+    const tree = await load("session_id=cs_test_1");
+
+    expect(words(tree)).not.toMatch(/Your card/);
+  });
+});
+
 describe("edges", () => {
   it("omits only the link when the Portal address is unusable", async () => {
     harness.portal = "";
