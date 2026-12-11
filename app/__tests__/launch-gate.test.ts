@@ -1,16 +1,22 @@
-// Guards the launch switch against an accidental early flip: this branch must ship
-// with secretarIA still behind the gate. The TASK-115 launch-flip commit is the
-// only one allowed to change these expectations.
+// Guards the launch switch: on the TASK-115 launch-flip branch secretarIA sales are
+// open. The funnel branch keeps the opposite expectation (gate closed), and this
+// branch is merged to main only at Plan 5 Step 5.
 
 import { describe, expect, it } from "vitest";
 import { isPurchaseGated, PRODUCT_LAUNCHED } from "../(site)/_lib/launch";
 
 describe("launch gate", () => {
-  it("secretarIA stays behind the gate until the TASK-115 launch-flip commit", () => {
-    expect(PRODUCT_LAUNCHED).toBe(false);
-    for (const id of ["secretaria_basico", "secretaria_anual", "complete_clinic_combo"]) {
-      expect(isPurchaseGated([id]), id).toBe(true);
+  it("secretarIA sales are open: the gate lets every offer through", () => {
+    expect(PRODUCT_LAUNCHED).toBe(true);
+    for (const id of [
+      "precheck_start",
+      "precheck_basic",
+      "precheck_advanced",
+      "secretaria_basico",
+      "secretaria_anual",
+      "complete_clinic_combo",
+    ]) {
+      expect(isPurchaseGated([id]), id).toBe(false);
     }
-    expect(isPurchaseGated(["precheck_basic"])).toBe(false);
   });
 });

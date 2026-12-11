@@ -23,7 +23,7 @@ import { catalogIncludesSecretaria } from "@/lib/manage-api";
 
 // Flip to true on the day secretarIA actually goes on sale. That single edit
 // restores unrestricted checkout everywhere — no other code change.
-export const PRODUCT_LAUNCHED = false;
+export const PRODUCT_LAUNCHED = true;
 
 // True when a purchase carrying these catalog ids must be intercepted by the
 // waitlist instead of reaching /cadastro or Stripe Checkout.
