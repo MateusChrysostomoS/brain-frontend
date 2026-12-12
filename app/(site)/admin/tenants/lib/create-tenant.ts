@@ -16,6 +16,9 @@ export type CreateTenantForm = {
   password: string;
   precheck: boolean;
   secretaria: boolean;
+  // TASK-118: UI-only. When on, after creating, the page shows the id to add to
+  // APPOINTMENT_BILLING_EXCLUDED_TENANT_IDS. Never sent to the server.
+  testClinic: boolean;
 };
 
 export const EMPTY_CREATE_TENANT_FORM: CreateTenantForm = {
@@ -25,6 +28,7 @@ export const EMPTY_CREATE_TENANT_FORM: CreateTenantForm = {
   password: "",
   precheck: false,
   secretaria: false,
+  testClinic: false,
 };
 
 // Client-side mirror of the server rules, only to give a useful message before the

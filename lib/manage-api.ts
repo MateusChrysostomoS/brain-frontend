@@ -1399,9 +1399,9 @@ export type AdminTenant = {
   precheck_enabled: boolean;
   secretaria_enabled: boolean;
   users_count: number;
-  // true only for clinics created by POST /admin/tenants (no Stripe, billing 403s).
-  // Optional so the table still renders against a brain-api without migration 0025.
-  is_test?: boolean;
+  // TASK-118: the id is in brain-api's APPOINTMENT_BILLING_EXCLUDED_TENANT_IDS (never
+  // pays). Optional so the table still renders against an older brain-api.
+  billing_excluded?: boolean;
 };
 
 export type EntitlementAdmin = {
@@ -1427,7 +1427,7 @@ export type AdminTenantDetail = {
   updated_at: string;
   users_count: number;
   entitlements: EntitlementAdmin;
-  is_test?: boolean;
+  billing_excluded?: boolean;
 };
 
 // POST /admin/tenants — admin-created TEST clinic, no Stripe (brain-api
@@ -1446,7 +1446,7 @@ export type AdminTenantCreate = {
 export type AdminTenantCreated = {
   tenant_id: string;
   clinic_name: string;
-  is_test: boolean;
+  billing_excluded: boolean;
   entitlements: EntitlementAdmin;
   owner: AdminUser;
 };

@@ -20,6 +20,7 @@ const FILLED: CreateTenantForm = {
   name: " Gestor Teste ",
   password: "senha1234",
   precheck: false,
+  testClinic: true, // UI-only: must never reach the payload
   secretaria: true,
 };
 
@@ -27,7 +28,7 @@ function createdFrom(payload: AdminTenantCreate): AdminTenantCreated {
   return {
     tenant_id: "11111111-1111-1111-1111-111111111111",
     clinic_name: payload.clinic_name,
-    is_test: true,
+    billing_excluded: false,
     entitlements: {
       tenant_id: "11111111-1111-1111-1111-111111111111",
       precheck_enabled: payload.precheck,

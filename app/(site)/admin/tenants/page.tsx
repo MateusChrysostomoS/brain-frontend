@@ -6,11 +6,14 @@
 // repo's existing /summary?id= convention. The detail view edits entitlements inline
 // via PATCH. No credentials fields are shown (there are none on a tenant).
 //
-// The list also carries an inline "Criar clínica de teste" panel (same inline-panel
-// pattern as /admin/users, not a modal) over POST /admin/tenants: an active clinic
-// with the admin-chosen products and no Stripe link at all. TEMPORARY — removed
-// before the real launch with the backend route (brain-api
-// docs/CHECKPOINT_admin_test_tenant.md, "Remover antes do lançamento real").
+// The list also carries an inline "Criar clínica" panel (same inline-panel pattern as
+// /admin/users, not a modal) over POST /admin/tenants: an active clinic with the
+// admin-chosen products and no Stripe link at all.
+//
+// TASK-118: there is no "test clinic" flag on the server any more. A clinic never pays
+// only while its id is in the env list APPOINTMENT_BILLING_EXCLUDED_TENANT_IDS (brain-api
+// and secretarIA worker), which only an operator can edit in the panel. So the
+// "Clínica de teste" toggles here just open BillingExclusionModal with the id to copy.
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -78,7 +81,7 @@ function statusBadge(status: string) {
   return <StatusBadge tone={STATUS_TONE[status] ?? "muted"}>{status}</StatusBadge>;
 }
 
-// Small "teste" tag next to a clinic created by POST /admin/tenants.
+// Small "teste" tag next to a clinic whose id is in the no-billing env list.
 function TestBadge() {
   return (
     <StatusBadge tone="amber" className="pbadge--sm">
@@ -236,7 +239,7 @@ function TenantsTable({ session }: { session: Session }) {
                 >
                   <td className="cell-strong">
                     {t.clinic_name}
-                    {t.is_test && (
+                    {t.billing_excluded && (
                       <>
                         {" "}
                         <TestBadge />
@@ -307,6 +310,10 @@ function CreateTestTenantPanel({
   const [formError, setFormError] = useState<string | null>(null);
   const [formOk, setFormOk] = useState<string | null>(null);
   const [createdId, setCreatedId] = useState<string | null>(null);
+  // Set after creating with "Clínica de teste" on: opens the env-list popup.
+  const [exclusionFor, setExclusionFor] = useState<{ id: string; name: string } | null>(
+    null,
+  );
 
   const dismissFormOk = useCallback(() => setFormOk(null), []);
 
@@ -333,8 +340,11 @@ function CreateTestTenantPanel({
       return;
     }
     const { created } = result;
-    setFormOk(`Clínica de teste "${created.clinic_name}" criada.`);
+    setFormOk(`Clínica "${created.clinic_name}" criada.`);
     setCreatedId(created.tenant_id);
+    if (form.testClinic && !created.billing_excluded) {
+      setExclusionFor({ id: created.tenant_id, name: created.clinic_name });
+    }
     setForm(EMPTY_CREATE_TENANT_FORM);
     onCreated();
   }
@@ -344,11 +354,12 @@ function CreateTestTenantPanel({
   return (
     <section className="card" style={{ marginBottom: 24 }}>
       <h2 className="h-card" style={{ marginBottom: 6 }}>
-        Criar clínica de teste
+        Criar clínica
       </h2>
       <p style={{ fontSize: 13.5, color: "var(--ink-soft)", marginBottom: 16 }}>
-        A clínica nasce ativa com os produtos marcados, sem pagamento e sem vínculo com o
-        Stripe. O dono entra como gestor com o e-mail e a senha abaixo.
+        A clínica nasce ativa com os produtos marcados e sem vínculo com o Stripe. O dono
+        entra como gestor com o e-mail e a senha abaixo. Marque &quot;Clínica de teste&quot;
+        para receber o código que tira a clínica da cobrança.
       </p>
       <form onSubmit={handleSubmit} noValidate>
         <div
@@ -431,6 +442,16 @@ function CreateTestTenantPanel({
           </div>
         </fieldset>
 
+        <label style={{ ...checkLabel, margin: "0 0 16px" }}>
+          <input
+            type="checkbox"
+            role="switch"
+            checked={form.testClinic}
+            onChange={(e) => set("testClinic", e.target.checked)}
+          />
+          Clínica de teste (sem cobrança)
+        </label>
+
         {formError && (
           <div className="portal-error" style={{ marginBottom: 14 }}>
             {formError}
@@ -445,7 +466,7 @@ function CreateTestTenantPanel({
 
         <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
           <button type="submit" className="btn btn--primary btn--sm" disabled={submitting}>
-            {submitting ? "Criando…" : "Criar clínica de teste"}
+            {submitting ? "Criando…" : "Criar clínica"}
           </button>
           {createdId && (
             <Link href={`/admin/tenants?id=${createdId}`} className="btn btn--ghost btn--sm">
@@ -454,7 +475,104 @@ function CreateTestTenantPanel({
           )}
         </div>
       </form>
+      <BillingExclusionModal
+        tenantId={exclusionFor?.id ?? null}
+        clinicName={exclusionFor?.name ?? ""}
+        alreadyExcluded={false}
+        onClose={() => setExclusionFor(null)}
+      />
     </section>
+  );
+}
+
+const EXCLUDED_ENV = "APPOINTMENT_BILLING_EXCLUDED_TENANT_IDS";
+
+// BillingExclusionModal — the "Clínica de teste" popup. The no-billing list is an env
+// var the app cannot write, so this only hands the admin the clinic id to paste there.
+function BillingExclusionModal({
+  tenantId,
+  clinicName,
+  alreadyExcluded,
+  onClose,
+}: {
+  tenantId: string | null;
+  clinicName: string;
+  alreadyExcluded: boolean;
+  onClose: () => void;
+}) {
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    setCopied(false);
+  }, [tenantId]);
+
+  async function copy() {
+    if (!tenantId) return;
+    try {
+      await navigator.clipboard.writeText(tenantId);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  }
+
+  return (
+    <Modal
+      open={tenantId !== null}
+      title={alreadyExcluded ? "Clínica de teste" : "Tornar clínica de teste"}
+      onClose={onClose}
+      footer={
+        <button type="button" className="btn btn--primary btn--sm" onClick={onClose}>
+          Entendi
+        </button>
+      }
+    >
+      <p style={{ fontSize: 14.5, color: "var(--ink-soft)", lineHeight: 1.6 }}>
+        {alreadyExcluded ? (
+          <>
+            <strong style={{ color: "var(--ink)" }}>{clinicName}</strong> já está fora da
+            cobrança. Para voltar a cobrar, apague o código abaixo da variável{" "}
+            <code>{EXCLUDED_ENV}</code>.
+          </>
+        ) : (
+          <>
+            Para <strong style={{ color: "var(--ink)" }}>{clinicName}</strong> não ser
+            cobrada, adicione o código abaixo à variável <code>{EXCLUDED_ENV}</code>,
+            separado dos outros por vírgula.
+          </>
+        )}
+      </p>
+      <div
+        style={{
+          display: "flex",
+          gap: 8,
+          alignItems: "center",
+          margin: "14px 0",
+          flexWrap: "wrap",
+        }}
+      >
+        <code
+          style={{
+            fontSize: 14,
+            padding: "8px 10px",
+            borderRadius: 8,
+            background: "var(--paper-2, #f4f4f4)",
+            userSelect: "all",
+            wordBreak: "break-all",
+          }}
+        >
+          {tenantId}
+        </code>
+        <button type="button" className="btn btn--ghost btn--sm" onClick={copy}>
+          {copied ? "Copiado" : "Copiar código"}
+        </button>
+      </div>
+      <p style={{ fontSize: 13.5, color: "var(--ink-soft)", lineHeight: 1.6 }}>
+        Faça isso no serviço <strong>brain-api</strong> e também no worker da{" "}
+        <strong>secretarIA</strong> (mesma variável, mesmo valor) e reinicie os dois. Até
+        lá a clínica é tratada como qualquer outra.
+      </p>
+    </Modal>
   );
 }
 
@@ -558,6 +676,7 @@ function TenantDetail({
   const [detail, setDetail] = useState<AdminTenantDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState<"precheck" | "secretaria" | null>(null);
+  const [showExclusion, setShowExclusion] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -640,7 +759,7 @@ function TenantDetail({
         <div>
           <h1>
             {detail.clinic_name}
-            {detail.is_test && (
+            {detail.billing_excluded && (
               <>
                 {" "}
                 <TestBadge />
@@ -679,7 +798,21 @@ function TenantDetail({
           saving={saving === "secretaria"}
           onToggle={() => toggleProduct("secretaria")}
         />
+        <ProductToggle
+          label="Clínica de teste"
+          description="Fora de toda cobrança. Mostra o código para a lista de clínicas sem cobrança."
+          on={detail.billing_excluded === true}
+          saving={false}
+          onToggle={() => setShowExclusion(true)}
+        />
       </div>
+
+      <BillingExclusionModal
+        tenantId={showExclusion ? detail.id : null}
+        clinicName={detail.clinic_name}
+        alreadyExcluded={detail.billing_excluded === true}
+        onClose={() => setShowExclusion(false)}
+      />
 
       <ProfessionalCapacityCard
         session={session}
