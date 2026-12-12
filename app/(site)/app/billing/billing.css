@@ -48,7 +48,7 @@
   font-size: 15px;
 }
 
-/* A section within the panel (add-ons, limits, actions). */
+/* A section within the panel (the actions). */
 .sub-block {
   margin-top: 26px;
 }
@@ -69,39 +69,6 @@
 }
 .badge--neutral .d {
   background: var(--ink-faint);
-}
-
-/* Compact stat tiles for plan limits. */
-.limit-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
-  gap: 12px;
-}
-.limit-item {
-  padding: 14px 16px;
-  border-radius: 14px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  text-align: center;
-}
-.limit-value {
-  font-family: var(--font-serif);
-  font-size: 20px;
-  font-weight: 500;
-  color: var(--ink);
-}
-.limit-label {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--ink-faint);
-  margin-top: 4px;
-}
-
-.limit-hint {
-  margin: 8px 0 0;
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--ink-soft);
 }
 
 /* "Como a cobrança funciona": one small heading per part (fixed price, appointments,
@@ -140,30 +107,8 @@
   transform: scaleX(-1);
 }
 
-/* --- PreCheck billing sub-block (PrecheckBillingSection) --- */
-.pc-usage-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  font-size: 13.5px;
-  padding: 4px 0;
-}
-.pc-usage-label {
-  color: var(--ink-faint);
-  font-weight: 600;
-  font-size: 12.5px;
-}
-.pc-usage-value {
-  color: var(--ink);
-  font-weight: 600;
-}
-
 /* Thin quota progress bar — same mechanics as ../../cadastro/cadastro.css's
    .cad-progress-track/.cad-progress-fill, sized down for an inline stat. */
-.pc-progress-wrap {
-  margin: 12px 0 4px;
-}
 .pc-progress-track {
   height: 8px;
   border-radius: 999px;
@@ -172,7 +117,7 @@
 }
 .pc-progress-fill {
   height: 100%;
-  background: var(--brand);
+  background: var(--voice, var(--brand));
   border-radius: 999px;
   transition: width 0.3s var(--ease);
 }
@@ -180,80 +125,6 @@
 .pc-progress-fill.pc-progress-full {
   background: var(--al-amber-ink);
 }
-.pc-progress-caption {
-  display: flex;
-  justify-content: space-between;
-  font-size: 12px;
-  color: var(--ink-faint);
-  margin-top: 6px;
-}
-
-/* Avulso top-up credits callout — brand-tinted. */
-.pc-credits {
-  margin-top: 16px;
-  padding: 12px 14px;
-  border-radius: 12px;
-  background: var(--brand-tint);
-  color: var(--brand-ink);
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.pc-spend {
-  margin-top: 14px;
-  font-size: 12.5px;
-  color: var(--ink-faint);
-  line-height: 1.6;
-}
-
-.pc-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 10px;
-  margin-top: 16px;
-}
-
-/* Avulso quantity field — sits inline with the "Comprar mais pré-consultas"
-   CTA, since the top-up price is per pré-consulta and the quantity is decided
-   here (never on Stripe's hosted page). Sized to a small integer, not a free
-   text field. */
-.pc-qty {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.pc-qty-label {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--ink-faint);
-}
-.pc-qty-input {
-  width: 92px;
-  padding: 7px 10px;
-  border-radius: 10px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  color: var(--ink);
-  font: inherit;
-  font-size: 13.5px;
-  font-variant-numeric: tabular-nums;
-}
-.pc-qty-input:focus-visible {
-  outline: 2px solid var(--brand);
-  outline-offset: 1px;
-}
-.pc-qty-input:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-.pc-qty-hint {
-  margin-top: 8px;
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--ink-faint);
-}
-
 /* Inline "Fazer upgrade" confirmation panel — neutral surface, no danger tone
    (an upgrade isn't destructive, just worth a deliberate second step). */
 .pc-confirm {
@@ -298,6 +169,174 @@
 .clinic-switch select:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .clinic-no-billing { margin-top: 16px; font-size: 14px; }
 
+/* ---------------------------------------------------------------------
+   TASK-119 — the page is only about money. Summary extras, then one column
+   per product the clinic pays for. Each column speaks in its product's
+   colour (--voice): secretarIA amber, PreCheck teal; the page itself is
+   Brain green (tokens in ClinicAccountShell.css).
+   --------------------------------------------------------------------- */
+.billing-lede { margin-top: 6px; font-size: 14.5px; color: var(--ink-soft); }
+.sub-summary-plan { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 6px 14px; }
+.sub-summary-link {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--brand-strong);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.sub-summary-link:hover { color: var(--brand); }
+.sub-summary-link:focus-visible,
+.product-rules summary:focus-visible,
+.product-note-close:focus-visible,
+.topup-step:focus-visible,
+.topup-input:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 4px; }
+
+.product-cols { display: grid; grid-template-columns: minmax(0, 620px); gap: 20px; margin-top: 26px; }
+.product-cols--two { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+
+.product-col {
+  min-width: 0;
+  padding: 22px 22px 24px;
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--voice);
+  border-radius: 4px 4px 16px 16px;
+  background: var(--surface);
+}
+.product-col--secretaria { --voice: var(--secretaria-accent); --voice-tint: var(--secretaria-tint); --voice-border: var(--secretaria-border); }
+.product-col--precheck { --voice: var(--precheck-accent); --voice-tint: var(--precheck-tint); --voice-border: var(--precheck-border); }
+/* The italic half of each mark takes its own product's colour here, not Brain's. */
+.product-col .secretaria-wordmark em,
+.product-col .precheck-wordmark em { color: var(--voice); }
+
+.product-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+.product-plan {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--voice-tint);
+  border: 1px solid var(--voice-border);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.product-loading { font-size: 13.5px; line-height: 1.5; color: var(--ink-soft); }
+
+/* The number the clinic came for. */
+.product-figure { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 16px; }
+.product-figure-value {
+  font-family: var(--font-serif);
+  font-size: 54px;
+  font-weight: 500;
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.product-figure-label { flex: 1 1 160px; font-size: 14px; line-height: 1.35; color: var(--ink-soft); }
+
+.product-rows { display: flex; flex-direction: column; gap: 8px; }
+.product-row { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; font-size: 14px; }
+.product-row dt { color: var(--ink-soft); }
+.product-row dd { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; text-align: right; }
+.product-row--total { margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--line); }
+.product-row--total dt { color: var(--ink); font-weight: 600; }
+.product-row--total dd { font-family: var(--font-serif); font-size: 22px; font-weight: 500; }
+.product-caption { font-size: 12.5px; line-height: 1.5; color: var(--ink-faint); }
+.product-rows .product-caption { margin-bottom: 6px; }
+
+/* Notes inside a column: quiet by default, tinted when it is good news, red when the
+   clinic's patients are being turned away. */
+.product-note {
+  margin-bottom: 16px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+.product-note--reset { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.product-note--ok { background: var(--al-green-bg); border-color: var(--al-green-bd); color: var(--al-green-ink); }
+.product-note--urgent { background: var(--al-red-bg); border-color: var(--al-red-bd); color: var(--al-red-ink); font-weight: 500; }
+.product-note-close {
+  flex-shrink: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.product-rules { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.product-rules summary { cursor: pointer; font-size: 13.5px; font-weight: 600; color: var(--ink-soft); }
+.product-rules summary:hover { color: var(--ink); }
+.product-rules[open] summary { margin-bottom: 12px; }
+
+/* Buy avulso pré-consultas. */
+.topup {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 18px;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  scroll-margin-top: 96px;
+}
+.topup--urgent { background: var(--voice-tint); border-color: var(--voice-border); }
+.topup-title { font-size: 14.5px; font-weight: 700; color: var(--ink); }
+.topup-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; }
+.topup-stepper {
+  display: inline-flex;
+  align-items: stretch;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.topup-step {
+  width: 40px;
+  min-height: 40px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 19px;
+  cursor: pointer;
+}
+.topup-step:hover:not(:disabled) { background: var(--surface-2); }
+.topup-step:disabled { opacity: 0.35; cursor: not-allowed; }
+.topup-input {
+  width: 68px;
+  border: 0;
+  border-inline: 1px solid var(--line);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+.topup-input::-webkit-outer-spin-button,
+.topup-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.topup-total { font-size: 14px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.topup-total strong { font-family: var(--font-serif); font-size: 20px; font-weight: 500; color: var(--ink); }
+
+.product-upgrade { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-top: 16px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pc-progress-fill { transition: none; }
+}
+
 @media (max-width: 720px) {
   .billing-actions { flex-direction: column; align-items: flex-start; gap: 16px; }
   .sub-summary-row {
@@ -305,9 +344,6 @@
     align-items: flex-start;
     gap: 4px;
   }
-  .pc-usage-row {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 2px;
-  }
+  .product-cols--two { grid-template-columns: 1fr; }
+  .topup-row { align-items: flex-start; flex-direction: column; }
 }

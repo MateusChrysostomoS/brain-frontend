@@ -1,25 +1,18 @@
 "use client";
 
-// PrecheckBillingSection — the "Pré-consultas (PreCheck)" sub-block on
-// /app/billing. Owns its own fetch of GET /billing/precheck/usage
-// (getPrecheckBillingUsage never throws — it resolves null on ANY failure, see
-// lib/manage-api.ts), so a hiccup here can NEVER break the rest of the billing
-// page: this component simply renders nothing while loading, on fetch failure,
-// or when the resolved payload reports precheck_enabled: false (the tenant's
-// plan isn't a PreCheck plan at all).
+// PrecheckBillingSection — the PreCheck column of /app/billing (TASK-119).
 //
-// Two actions live here, each owning its own pending/error state:
-//   - "Comprar mais pré-consultas" -> a quantity field + POST
-//     /billing/precheck/topup -> full-page redirect to the returned Stripe
-//     Checkout URL. Avulso pré-consultas are priced PER UNIT, so HOW MANY is
-//     picked right here and the Checkout Session is created with that quantity
-//     fixed — Stripe's hosted page never re-asks for it.
-//   - "Fazer upgrade para <faixa>" (uma por faixa ACIMA da atual) -> an inline
-//     confirm step -> POST /billing/precheck/upgrade -> swaps the fresh usage
-//     payload into state and shows a success notice.
-// Never invents a base subscription price client-side — the monthly fee is
-// only ever described as "cobrada via assinatura, veja em Gerenciar
-// assinatura", pointing at the Stripe-sourced portal below this section.
+// What the clinic can still use (pré-consultas left in the plan this month + purchased
+// credits), and the two things it can do about it:
+//   - buy avulso pré-consultas (POST /billing/precheck/topup -> Stripe Checkout). The
+//     price per unit, the smallest and the largest purchase all come from the server
+//     (GET /billing/precheck/usage), so the total shown is the total charged. Credits
+//     NEVER expire: the plan's monthly pré-consultas are used first, a credit only after
+//     they run out, and what is left stays for the following months.
+//   - move to a higher PreCheck plan (POST /billing/precheck/upgrade), in two steps.
+//
+// Owns its own fetch (getPrecheckBillingUsage never throws — it resolves null), so a
+// hiccup here can never break the rest of the billing page.
 
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -33,90 +26,79 @@ import {
 } from "@/lib/manage-api";
 import { formatBRLFromCents } from "@/lib/currency";
 import { billingPlanLabel } from "@/lib/billing-copy";
+import { formatDayMonth } from "@/lib/billing-products";
+import { BILLING_PRECHECK_ANCHOR } from "@/lib/portal-notices";
 import { precheckUpgradeErrorMessage } from "@/lib/add-product";
 import { clearSession, isSessionExpired } from "../../../_components/usePortalGuard";
 import { BrandIcon } from "../../../_components/BrandIcon";
+import { PreCheckWordmark } from "../../../_components/PreCheckWordmark";
 import { pluralize } from "../../_components/format";
+import { PeriodResetNote } from "./PeriodResetNote";
 
 type PrecheckBillingSectionProps = {
   session: Session;
 };
 
-// Smallest avulso purchase the backend accepts — mirrors brain-api's
-// PRECHECK_TOPUP_MIN_QUANTITY (services/billing.py::
-// create_precheck_topup_checkout_session answers 422 `quantity_below_minimum`
-// under it). Duplicated as a plain constant on purpose: the server is the
-// enforcement point, this only keeps the field from ever OFFERING less. The
-// ceiling is deliberately NOT mirrored — it is a typo guard, not a number worth
-// showing, so an over-the-top quantity is simply reported back from the 422.
-const TOPUP_MIN_QUANTITY = 5;
-
-// A escada de faixas do PreCheck, da menor cota para a maior — espelha
-// `catalog.PRECHECK_TIER_PLAN_IDS` na brain-api, que é quem valida o destino do
-// POST /billing/precheck/upgrade. Duplicada como constante local de propósito,
-// mesma razão do TOPUP_MIN_QUANTITY acima: o servidor é a autoridade, isto aqui
-// só decide o que OFERECER. Uma faixa que exista lá e falte aqui simplesmente
-// não vira botão; o inverso volta 422 e cai no tratamento de erro abaixo.
+// The PreCheck tiers, smallest quota first — mirrors brain-api's
+// `catalog.PRECHECK_TIER_PLAN_IDS`, which validates the target of the upgrade. The server
+// is the authority; this only decides what to OFFER.
 const PRECHECK_TIERS: readonly { id: PrecheckTierPlanId; label: string }[] = [
   { id: "precheck_start", label: "Inicial" },
   { id: "precheck_basic", label: "Básico" },
   { id: "precheck_advanced", label: "Avançado" },
 ];
 
-// Formats an ISO date string as a Brazilian date (DD/MM/AAAA); the raw string
-// if it fails to parse.
-function formatDatePtBR(iso: string): string {
-  try {
-    return new Date(iso).toLocaleDateString("pt-BR", {
-      day: "2-digit",
-      month: "2-digit",
-      year: "numeric",
-    });
-  } catch {
-    return iso;
-  }
+// How the page came back from Stripe Checkout (brain-api PRECHECK_TOPUP_*_URL).
+type TopupReturn = "ok" | "cancelada" | null;
+
+function readTopupReturn(): TopupReturn {
+  if (typeof window === "undefined") return null;
+  const value = new URLSearchParams(window.location.search).get("recarga");
+  return value === "ok" || value === "cancelada" ? value : null;
 }
 
+const pre = (count: number) => (count === 1 ? "pré-consulta" : "pré-consultas");
+
 export function PrecheckBillingSection({ session }: PrecheckBillingSectionProps) {
-  // --- Usage fetch state ---
   const [usage, setUsage] = useState<PrecheckBillingUsage | null>(null);
   const [loading, setLoading] = useState(true);
+  const [topupReturn, setTopupReturn] = useState<TopupReturn>(null);
 
-  // --- "Comprar mais pré-consultas" (Stripe Checkout top-up) ---
-  // Held as a STRING so the field can be momentarily empty while being retyped
-  // (a number-typed state would coerce that to 0 and fight the user); parsed and
-  // bounds-checked on submit, and snapped back to the minimum on blur.
-  const [quantity, setQuantity] = useState(String(TOPUP_MIN_QUANTITY));
+  // --- Buying avulso pré-consultas ---
+  // Held as a STRING so the field can be empty while being retyped; parsed on use.
+  const [quantity, setQuantity] = useState("10");
   const [topupPending, setTopupPending] = useState(false);
   const [topupError, setTopupError] = useState<string | null>(null);
-  const parsedQuantity = Number.parseInt(quantity, 10);
-  const quantityValid = Number.isFinite(parsedQuantity) && parsedQuantity >= TOPUP_MIN_QUANTITY;
 
-  // --- "Fazer upgrade para <faixa>" (two-step: confirm, then submit) ---
-  // Guarda o ID DA FAIXA em confirmação (null = nenhuma). Um booleano bastava
-  // enquanto só existia um destino possível; com três faixas, é o alvo que
-  // precisa sobreviver até o clique em "Confirmar".
+  // --- Moving to a higher plan (two steps: confirm, then submit) ---
   const [upgradeTarget, setUpgradeTarget] = useState<PrecheckTierPlanId | null>(null);
   const [upgradePending, setUpgradePending] = useState(false);
   const [upgradeError, setUpgradeError] = useState<string | null>(null);
   const [upgradeNotice, setUpgradeNotice] = useState(false);
 
-  const load = useCallback(() => {
-    setLoading(true);
-    getPrecheckBillingUsage(session).then((data) => {
-      setUsage(data);
-      setLoading(false);
-    });
-  }, [session]);
+  const load = useCallback(
+    () =>
+      getPrecheckBillingUsage(session).then((data) => {
+        // A failed re-read keeps the numbers already on screen.
+        setUsage((current) => data ?? current);
+        setLoading(false);
+      }),
+    [session],
+  );
 
   useEffect(() => {
-    load();
-    // Refetch only if the token identity actually changes (mirrors PreCheckPanel).
+    void load();
+    const returned = readTopupReturn();
+    setTopupReturn(returned);
+    if (returned !== "ok") return;
+    // The payment confirmation reaches the server a few seconds after the redirect:
+    // read again until the new credits show.
+    const timers = [2500, 7000, 15000].map((ms) => window.setTimeout(() => void load(), ms));
+    return () => timers.forEach((timer) => window.clearTimeout(timer));
+    // Refetch only if the token identity actually changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session.token]);
 
-  // Shared 401 handling for both actions below — an expired/invalid session
-  // means the whole portal session is dead, not just this optional section.
   function handleSessionExpiry(e: unknown): boolean {
     if (!isSessionExpired(e)) return false;
     clearSession();
@@ -124,10 +106,24 @@ export function PrecheckBillingSection({ session }: PrecheckBillingSectionProps)
     return true;
   }
 
+  const minQuantity = Math.max(1, usage?.topup_min_quantity ?? 1);
+  const maxQuantity = usage?.topup_max_quantity ?? 1000;
+  const parsedQuantity = Number.parseInt(quantity, 10);
+  const quantityValid =
+    Number.isFinite(parsedQuantity) && parsedQuantity >= minQuantity && parsedQuantity <= maxQuantity;
+
+  function stepQuantity(delta: number) {
+    const base = Number.isFinite(parsedQuantity) ? parsedQuantity : minQuantity;
+    setQuantity(String(Math.min(maxQuantity, Math.max(minQuantity, base + delta))));
+    setTopupError(null);
+  }
+
   async function handleTopup() {
     setTopupError(null);
     if (!quantityValid) {
-      setTopupError(`A compra mínima é de ${TOPUP_MIN_QUANTITY} pré-consultas.`);
+      setTopupError(
+        `Escolha de ${minQuantity} a ${maxQuantity.toLocaleString("pt-BR")} pré-consultas por compra.`,
+      );
       return;
     }
     setTopupPending(true);
@@ -141,14 +137,16 @@ export function PrecheckBillingSection({ session }: PrecheckBillingSectionProps)
       const detail = e instanceof ManageApiError ? e.message : "";
       setTopupError(
         status === 503
-          ? "Cobrança ainda não configurada. Fale com a Brain."
+          ? "O pagamento ainda não está configurado. Fale com a Brain."
           : status === 409
-            ? "Seu plano atual não permite comprar pré-consultas avulsas."
-            : status === 422 && detail === "quantity_below_minimum"
-              ? `A compra mínima é de ${TOPUP_MIN_QUANTITY} pré-consultas.`
-              : status === 422
-                ? "Quantidade acima do máximo por compra. Reduza e tente novamente."
-                : "Não foi possível iniciar a compra agora. Tente novamente.",
+            ? "O plano atual da clínica não permite comprar pré-consultas avulsas."
+            : status === 403
+              ? "Só quem administra a clínica pode comprar pré-consultas."
+              : status === 422 && detail === "quantity_below_minimum"
+                ? `A compra mínima é de ${minQuantity} ${pre(minQuantity)}.`
+                : status === 422
+                  ? "Quantidade acima do máximo por compra. Reduza e tente de novo."
+                  : "Não foi possível abrir o pagamento agora. Tente de novo.",
       );
       setTopupPending(false);
     }
@@ -173,152 +171,216 @@ export function PrecheckBillingSection({ session }: PrecheckBillingSectionProps)
     }
   }
 
-  // Nothing to show yet, the fetch failed, or this tenant's plan isn't a
-  // PreCheck plan at all — the rest of /app/billing renders normally either way.
-  if (loading) return null;
-  if (!usage || !usage.precheck_enabled) return null;
+  const header = (
+    <header className="product-head">
+      <PreCheckWordmark size={24} />
+      {usage?.precheck_enabled && <span className="product-plan">{billingPlanLabel(usage.plan)}</span>}
+    </header>
+  );
 
-  const pct = usage.quota > 0 ? Math.min(100, Math.round((usage.used / usage.quota) * 100)) : 0;
-  const spendLabel = formatBRLFromCents(usage.spend.topup_cents);
+  if (loading) {
+    return (
+      <section className="product-col product-col--precheck" aria-busy="true">
+        {header}
+        <p className="product-loading">Carregando as pré-consultas…</p>
+      </section>
+    );
+  }
+  if (!usage || !usage.precheck_enabled) {
+    return (
+      <section className="product-col product-col--precheck">
+        {header}
+        <p className="product-loading">
+          Não foi possível carregar as pré-consultas agora. Atualize a página para tentar de novo.
+        </p>
+      </section>
+    );
+  }
 
-  // Só as faixas ACIMA da atual viram botão: quem já está no topo — ou num plano
-  // que nem é faixa do PreCheck, como o combo — não vê oferta nenhuma. O backend
-  // aceita a troca nos dois sentidos, mas downgrade é conversa de retenção, não
-  // um botão de autoatendimento.
+  const planRemaining = usage.plan_remaining ?? Math.max(0, usage.quota - usage.used);
+  const usedOfPlan = Math.min(usage.used, usage.quota);
+  const pct = usage.quota > 0 ? Math.min(100, Math.round((usedOfPlan / usage.quota) * 100)) : 0;
+  const exhausted = usage.enforced && usage.remaining <= 0;
+  const unitCents = usage.topup_unit_amount_cents ?? 0;
+  const renewsOn = formatDayMonth(usage.window_end);
+
+  // Only tiers ABOVE the current one become a button; a downgrade is a conversation.
   const currentTierIndex = PRECHECK_TIERS.findIndex((t) => t.id === usage.plan);
-  const upgradeTargets =
-    currentTierIndex < 0 ? [] : PRECHECK_TIERS.slice(currentTierIndex + 1);
+  const upgradeTargets = currentTierIndex < 0 ? [] : PRECHECK_TIERS.slice(currentTierIndex + 1);
   const confirmingTier = PRECHECK_TIERS.find((t) => t.id === upgradeTarget) ?? null;
 
   return (
-    <div className="sub-block">
-      <h2 className="sub-block-title">Pré-consultas (PreCheck)</h2>
+    <section className="product-col product-col--precheck">
+      {header}
 
-      <div className="pc-usage-row">
-        <span className="pc-usage-label">Plano</span>
-        <span className="pc-usage-value">{billingPlanLabel(usage.plan)}</span>
-      </div>
-      <div className="pc-usage-row">
-        <span className="pc-usage-label">Pré-consultas incluídas por mês</span>
-        <span className="pc-usage-value">{usage.quota}</span>
+      {topupReturn === "ok" && (
+        <p role="status" className="product-note product-note--ok">
+          Pagamento recebido. As pré-consultas compradas aparecem aqui em alguns segundos.
+        </p>
+      )}
+      {topupReturn === "cancelada" && (
+        <p role="status" className="product-note">
+          A compra não foi concluída e nada foi cobrado.
+        </p>
+      )}
+
+      <PeriodResetNote
+        product="precheck"
+        periodStart={usage.window_start}
+        text={`Novo mês desde ${formatDayMonth(usage.window_start)}: as ${usage.quota} pré-consultas do plano voltaram. Os créditos comprados continuam os mesmos.`}
+      />
+
+      <div className="product-figure">
+        <span className="product-figure-value">{usage.remaining.toLocaleString("pt-BR")}</span>
+        <span className="product-figure-label">
+          {pre(usage.remaining)} {usage.remaining === 1 ? "disponível" : "disponíveis"}
+        </span>
       </div>
 
-      <div className="pc-progress-wrap">
+      {exhausted && (
+        <p role="alert" className="product-note product-note--urgent">
+          As pré-consultas acabaram: novos pacientes não conseguem fazer a pré-consulta.
+          {renewsOn && ` As do plano voltam em ${renewsOn}.`} Compre avulsas abaixo para liberar agora.
+        </p>
+      )}
+
+      <dl className="product-rows">
+        <div className="product-row">
+          <dt>Usadas do plano neste mês</dt>
+          <dd>
+            {usedOfPlan} de {usage.quota}
+          </dd>
+        </div>
         <div
           className="pc-progress-track"
           role="progressbar"
           aria-valuenow={pct}
           aria-valuemin={0}
           aria-valuemax={100}
-          aria-label="Pré-consultas usadas neste período"
+          aria-label="Pré-consultas do plano usadas neste mês"
         >
-          <div
-            className={`pc-progress-fill${pct >= 100 ? " pc-progress-full" : ""}`}
-            style={{ width: `${pct}%` }}
-          />
+          <div className={`pc-progress-fill${pct >= 100 ? " pc-progress-full" : ""}`} style={{ width: `${pct}%` }} />
         </div>
-        <div className="pc-progress-caption">
-          <span>
-            {usage.used} de {usage.quota} usadas neste período
-          </span>
-          <span>{pct}%</span>
+        <p className="product-caption">
+          {planRemaining === 0 ? "As do plano acabaram." : planRemaining === 1 ? "Resta 1 do plano." : `Restam ${planRemaining} do plano.`}
+          {renewsOn && ` Voltam a ${usage.quota} em ${renewsOn}.`}
+        </p>
+        <div className="product-row">
+          <dt>Créditos comprados</dt>
+          <dd>{usage.topup_credits.toLocaleString("pt-BR")}</dd>
         </div>
-      </div>
+        <p className="product-caption">
+          Não vencem. Só são usados depois que as pré-consultas do plano acabam.
+        </p>
+      </dl>
 
-      {usage.topup_credits > 0 && (
-        <div className="pc-credits">
-          {usage.topup_credits}{" "}
-          {usage.topup_credits === 1 ? "pré-consulta extra disponível" : "pré-consultas extras disponíveis"}
-          {usage.topup_expires_at && <> · expiram em {formatDatePtBR(usage.topup_expires_at)}</>}
-        </div>
-      )}
-
-      <div className="pc-usage-row" style={{ marginTop: 10 }}>
-        <span className="pc-usage-label">Pré-consultas disponíveis</span>
-        <span className="pc-usage-value">{usage.remaining}</span>
-      </div>
-
-      <div className="pc-spend">
-        Valor gasto com pré-consultas extras: {spendLabel} ({usage.spend.topup_count}{" "}
-        {pluralize(usage.spend.topup_count, "compra")})
-        <br />
-        A mensalidade é cobrada via assinatura — veja em Gerenciar assinatura, abaixo.
-      </div>
-
-      <div className="pc-actions">
-        <div className="pc-qty">
-          <label className="pc-qty-label" htmlFor="pc-topup-quantity">
-            Quantas pré-consultas?
-          </label>
-          <input
-            id="pc-topup-quantity"
-            className="pc-qty-input"
-            type="number"
-            inputMode="numeric"
-            min={TOPUP_MIN_QUANTITY}
-            step={1}
-            value={quantity}
-            disabled={topupPending}
-            aria-describedby="pc-topup-quantity-hint"
-            onChange={(e) => {
-              setQuantity(e.target.value);
-              setTopupError(null);
-            }}
-            // Snap an empty/below-minimum field back to the minimum when the
-            // user leaves it, so the CTA is never blocked by a stale value they
-            // have already looked away from.
-            onBlur={() => {
-              const parsed = Number.parseInt(quantity, 10);
-              if (!Number.isFinite(parsed) || parsed < TOPUP_MIN_QUANTITY) {
-                setQuantity(String(TOPUP_MIN_QUANTITY));
+      {/* --- Buy avulso pré-consultas --- */}
+      <div id={BILLING_PRECHECK_ANCHOR} className={`topup${exhausted ? " topup--urgent" : ""}`}>
+        <h3 className="topup-title">Comprar pré-consultas avulsas</h3>
+        <div className="topup-row">
+          <div className="topup-stepper">
+            <button
+              type="button"
+              className="topup-step"
+              aria-label="Diminuir a quantidade"
+              onClick={() => stepQuantity(-1)}
+              disabled={topupPending || !Number.isFinite(parsedQuantity) || parsedQuantity <= minQuantity}
+            >
+              −
+            </button>
+            <input
+              id="pc-topup-quantity"
+              className="topup-input"
+              type="number"
+              inputMode="numeric"
+              min={minQuantity}
+              max={maxQuantity}
+              step={1}
+              value={quantity}
+              disabled={topupPending}
+              aria-label="Quantidade de pré-consultas"
+              aria-describedby="pc-topup-hint"
+              onChange={(e) => {
+                setQuantity(e.target.value);
                 setTopupError(null);
-              }
-            }}
-          />
+              }}
+              // An empty or out-of-bounds field goes back inside them when left.
+              onBlur={() => {
+                const parsed = Number.parseInt(quantity, 10);
+                if (!Number.isFinite(parsed) || parsed < minQuantity) setQuantity(String(minQuantity));
+                else if (parsed > maxQuantity) setQuantity(String(maxQuantity));
+              }}
+            />
+            <button
+              type="button"
+              className="topup-step"
+              aria-label="Aumentar a quantidade"
+              onClick={() => stepQuantity(1)}
+              disabled={topupPending || (Number.isFinite(parsedQuantity) && parsedQuantity >= maxQuantity)}
+            >
+              +
+            </button>
+          </div>
+          {unitCents > 0 && quantityValid && (
+            <p className="topup-total" aria-live="polite">
+              {parsedQuantity} × {formatBRLFromCents(unitCents)} ={" "}
+              <strong>{formatBRLFromCents(parsedQuantity * unitCents)}</strong>
+            </p>
+          )}
         </div>
-
         <button
           type="button"
-          className="btn btn--outline btn--sm"
+          className={`btn btn--sm ${exhausted ? "btn--primary" : "btn--outline"}`}
           onClick={handleTopup}
           disabled={topupPending || !quantityValid}
         >
           <BrandIcon name="plus" />
-          {topupPending ? "Abrindo…" : "Comprar mais pré-consultas"}
+          {topupPending
+            ? "Abrindo o pagamento…"
+            : quantityValid
+              ? `Comprar ${parsedQuantity} ${pre(parsedQuantity)}`
+              : "Comprar pré-consultas"}
         </button>
+        <p id="pc-topup-hint" className="product-caption">
+          {unitCents > 0 && `${formatBRLFromCents(unitCents)} cada. `}Pagamento único, fora da mensalidade.
+          O que você comprar fica guardado até ser usado.
+        </p>
+        {topupError && (
+          <p role="alert" className="portal-alert">
+            {topupError}
+          </p>
+        )}
+        {usage.spend.topup_count > 0 && (
+          <p className="product-caption">
+            Neste mês: {usage.spend.topup_count} {pluralize(usage.spend.topup_count, "compra")},{" "}
+            {formatBRLFromCents(usage.spend.topup_cents)}.
+          </p>
+        )}
+      </div>
 
-        {upgradeTarget === null &&
-          upgradeTargets.map((tier) => (
+      {/* --- Move to a higher plan --- */}
+      {upgradeTargets.length > 0 && upgradeTarget === null && (
+        <div className="product-upgrade">
+          <span className="product-caption">Precisa de mais todo mês?</span>
+          {upgradeTargets.map((tier) => (
             <button
               key={tier.id}
               type="button"
-              className="btn btn--outline btn--sm"
+              className="btn btn--ghost btn--sm"
               onClick={() => setUpgradeTarget(tier.id)}
               disabled={upgradePending}
             >
-              <BrandIcon name="arrowR" />
               Mudar para o plano {tier.label}
             </button>
           ))}
-      </div>
-
-      <p id="pc-topup-quantity-hint" className="pc-qty-hint">
-        Mínimo de {TOPUP_MIN_QUANTITY} pré-consultas por compra. Elas valem até o fim do
-        período atual e o valor total aparece na tela de pagamento.
-      </p>
-
-      {topupError && (
-        <p role="alert" className="portal-alert">
-          {topupError}
-        </p>
+        </div>
       )}
-
       {confirmingTier && (
         <div className="pc-confirm">
           <p style={{ margin: 0 }}>
-            Deseja mudar para o plano PreCheck {confirmingTier.label}? A cobrança inicia um
-            novo ciclo e desconta o valor dos dias restantes do ciclo atual. A nova cota
-            será liberada após a confirmação do pagamento.
+            Mudar para o plano PreCheck {confirmingTier.label}? A cobrança inicia um novo ciclo e desconta o
+            valor dos dias restantes do ciclo atual. As pré-consultas do novo plano são liberadas depois da
+            confirmação do pagamento.
           </p>
           <div className="pc-confirm-actions">
             <button
@@ -350,6 +412,6 @@ export function PrecheckBillingSection({ session }: PrecheckBillingSectionProps)
           Plano alterado. Seu plano agora é {billingPlanLabel(usage.plan)}.
         </p>
       )}
-    </div>
+    </section>
   );
 }

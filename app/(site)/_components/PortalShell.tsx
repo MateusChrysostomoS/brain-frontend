@@ -49,10 +49,13 @@ type PortalShellProps = {
 
 // Active when the current path equals the item or is nested under it (tolerant of the
 // trailing slash that static export adds).
+// An item's href may carry a query (Cobrança travels with `?vinculo=`): only its path
+// takes part, or the item would never match the current route.
 function isActive(pathname: string | null, href: string): boolean {
   if (!pathname) return false;
   const p = pathname.replace(/\/+$/, "");
-  return p === href || p.startsWith(href + "/");
+  const target = href.split(/[?#]/)[0].replace(/\/+$/, "");
+  return p === target || p.startsWith(target + "/");
 }
 
 export function PortalShell({

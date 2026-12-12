@@ -2,9 +2,10 @@
 
 // /app/billing — subscription management page for a logged-in tenant.
 // Boot mirrors /app: getSession() → missing → /login; getEntitlements() → on
-// 401 clearSession + /login. Shows the current plan/status/add-ons/limits from
-// GET /entitlements and a "Gerenciar assinatura" button that hands off to the
-// Stripe Billing Portal (POST /billing/portal).
+// 401 clearSession + /login. Only about money (TASK-119): the plan and its fixed price,
+// then one column per product the clinic has — the secretarIA's booked appointments and
+// PreCheck's pré-consultas with the avulso purchase — and "Gerenciar assinatura", which
+// hands off to the Stripe Billing Portal (POST /billing/portal).
 //
 // TASK-116: an account with two or more clinics gets a "Clínica" selector. Choosing one
 // RELOADS the page at `?vinculo=<id>`, so nothing of the previous clinic can survive;
@@ -25,11 +26,13 @@ import {
   type Entitlements,
   type Session,
 } from "@/lib/manage-api";
-import { billingLimitDisplay, billingPlanLabel, billingAddonLabel, humanizeBillingStatus } from "@/lib/billing-copy";
+import { billingPlanLabel, humanizeBillingStatus } from "@/lib/billing-copy";
+import { billingProducts, fixedPrices } from "@/lib/billing-products";
 import { billingClinicHref, canSeeBilling, readBillingClinics, type BillingClinic } from "@/lib/billing-clinics";
 import { explainPlan } from "@/lib/plan-explanation";
 import { PendingPaymentNotice } from "./_components/PendingPaymentNotice";
 import { PrecheckBillingSection } from "./_components/PrecheckBillingSection";
+import { SecretariaBillingSection } from "./_components/SecretariaBillingSection";
 import "../dashboard-shell.css";
 import "./billing.css";
 
@@ -121,11 +124,13 @@ export default function BillingPage() {
   const visible = Boolean(ent && session && canSeeBilling(session, ent));
   const statusVisual = ent ? humanizeBillingStatus(ent.status) : null;
   const planLabel = ent ? billingPlanLabel(ent.plan, ent.precheckPlan) : "";
-  const activeAddons = ent
-    ? Object.entries(ent.addons).filter(([, active]) => active)
+  // One column per product the clinic pays for: nothing about a product it does not have.
+  const products = ent ? billingProducts(ent) : [];
+  const prices = ent ? fixedPrices(ent.plan, ent.precheckPlan) : [];
+  // The fixed price is in the summary; the secretarIA column keeps the per-appointment rules.
+  const secretariaRules = ent
+    ? explainPlan(ent.plan, ent.precheckPlan).filter((section) => !section.title.startsWith("Valor fixo"))
     : [];
-  const limitEntries = ent ? Object.entries(ent.limits).map(([key, value]) => ({ key, ...billingLimitDisplay(key, value) })) : [];
-  const explanation = ent ? explainPlan(ent.plan, ent.precheckPlan) : [];
 
   return (
     <>
@@ -156,10 +161,10 @@ export default function BillingPage() {
           <section className="panel">
             <div className="panel-head">
               <div>
-                <span className="eyebrow">Cobrança</span>
                 <h1 className="panel-title" style={{ fontSize: 30 }}>
-                  Sua assinatura
+                  Cobrança
                 </h1>
+                <p className="billing-lede">O que a clínica paga e o que já usou neste mês.</p>
               </div>
             </div>
 
@@ -203,8 +208,24 @@ export default function BillingPage() {
               <>
               <div className="sub-summary-row">
                 <span className="sub-summary-label">Plano</span>
-                <span className="sub-summary-value">{planLabel}</span>
+                <span className="sub-summary-value sub-summary-plan">
+                  {planLabel}
+                  <Link href="/app/planos" className="sub-summary-link">
+                    Ver planos
+                  </Link>
+                </span>
               </div>
+              {prices.map((price) => (
+                <div key={price.planId} className="sub-summary-row">
+                  <span className="sub-summary-label">
+                    {prices.length > 1 ? `Valor fixo, ${billingPlanLabel(price.planId)}` : "Valor fixo"}
+                  </span>
+                  <span className="sub-summary-value">
+                    {price.amount}
+                    {price.unit}
+                  </span>
+                </div>
+              ))}
               <div className="sub-summary-row">
                 <span className="sub-summary-label">Situação da assinatura</span>
                 <span className={`badge ${statusVisual.className}`}>
@@ -225,69 +246,19 @@ export default function BillingPage() {
             {visible && (
             <>
 
-            {/* --- Active add-ons --- */}
-            <div className="sub-block">
-              <h2 className="sub-block-title">Recursos adicionais contratados</h2>
-              {activeAddons.length > 0 ? (
-                <ul className="tick-list">
-                  {activeAddons.map(([id]) => (
-                    <li key={id} className="ok">
-                      <BrandIcon name="check" />
-                      {billingAddonLabel(id)}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="muted" style={{ fontSize: 13.5 }}>
-                  Seu plano não tem recursos adicionais contratados.
-                </p>
-              )}
-            </div>
-
-            {/* --- Plan limits --- */}
-            {limitEntries.length > 0 && (
-              <div className="sub-block">
-                <h2 className="sub-block-title">O que seu plano oferece</h2>
-                <div className="limit-grid">
-                  {limitEntries.map(({ key, label, value, hint }) => (
-                    <div key={key} className="limit-item">
-                      <div className="limit-value">
-                        {value}
-                      </div>
-                      <div className="limit-label">{label}</div>
-                      {hint && <p className="limit-hint">{hint}</p>}
-                    </div>
-                  ))}
-                </div>
+            {/* --- What the clinic is spending, one column per product it has. With both
+                products the two sit side by side, each under its own mark. --- */}
+            {session && products.length > 0 && (
+              <div className={`product-cols${products.length > 1 ? " product-cols--two" : ""}`}>
+                {products.map((product) =>
+                  product === "secretaria" ? (
+                    <SecretariaBillingSection key={product} session={session} rules={secretariaRules} />
+                  ) : (
+                    <PrecheckBillingSection key={product} session={session} />
+                  ),
+                )}
               </div>
             )}
-
-            {/* --- How the plan is charged: fixed price, R$ 5 per appointment the secretarIA
-                books (monthly, on the yearly plan too) and what is never charged. Amounts
-                come from the site's pricing source (lib/plan-explanation.ts). --- */}
-            {explanation.length > 0 && (
-              <div className="sub-block">
-                <h2 className="sub-block-title">Como a cobrança funciona</h2>
-                {explanation.map((section) => (
-                  <div key={section.title} className="charge-explainer">
-                    <h3 className="charge-explainer-title">{section.title}</h3>
-                    <ul className="tick-list">
-                      {section.lines.map((line) => (
-                        <li key={line} className="ok">
-                          <BrandIcon name="check" />
-                          {line}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {/* --- PreCheck plan usage/top-ups/upgrade — renders nothing when the
-                tenant's plan isn't a PreCheck plan, or if its own optional fetch
-                fails (see PrecheckBillingSection for the "resolves null" idiom). --- */}
-            {session && <PrecheckBillingSection session={session} />}
 
             {/* --- Manage subscription (Stripe Billing Portal handoff) --- */}
             <div className="sub-block">
@@ -309,7 +280,7 @@ export default function BillingPage() {
                   <p style={{ margin: 0 }}>
                     Sua clínica ainda não contratou uma assinatura paga.
                   </p>
-                  <Link href="/#planos" className="btn btn--outline btn--sm mt-s">
+                  <Link href="/app/planos" className="btn btn--outline btn--sm mt-s">
                     Ver planos
                   </Link>
                 </div>

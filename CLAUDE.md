@@ -82,3 +82,5 @@ Rules:
 - If graphify-out/wiki/index.md exists, use it for broad navigation instead of raw source browsing.
 - Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.
 - After modifying code, run `graphify update .` to keep the graph current (AST-only, no API cost).
+
+TASK-119: tela de Cobrança refeita (verde Brain, só dinheiro, uma coluna por produto com a logo, compra de pré-consulta avulsa a R$ 3, contador de consultas da secretarIA, aviso de novo mês, link Ver planos), faixa de avisos gerais na conta (`PortalNoticeBar`, `lib/portal-notices.ts`) e correção do item Cobrança na barra lateral. LOCAL na branch `task/TASK-119-cobranca-creditos`, sem push/deploy; contrato em brain-api `docs/CHECKPOINT_creditos_permanentes_avisos.md`.

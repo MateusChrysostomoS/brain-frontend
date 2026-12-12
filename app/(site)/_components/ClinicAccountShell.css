@@ -1,3 +1,61 @@
+/* Brain green for the clinic's own account screens (Meu Perfil, Cobrança) — TASK-119.
+   The site's default tokens are the PreCheck teal; these screens belong to Brain, so they
+   take the emerald of the Brain Message console (its app/styles/tokens.css). The product
+   colours are here too, for the places that name a product. */
+[data-theme="light"] .clinic-account {
+  --brand: #047857;
+  --brand-strong: #065f46;
+  --brand-tint: #d1fae5;
+  --brand-ink: #065f46;
+  --secretaria-accent: #b45309;
+  --secretaria-tint: #fef3c7;
+  --secretaria-border: #fcd34d;
+  --precheck-accent: #0e5a5f;
+  --precheck-tint: #cff1f2;
+  --precheck-border: #45c2c4;
+}
+[data-theme="dark"] .clinic-account {
+  --page: #0a110d;
+  --page-grad: linear-gradient(180deg, #0c1510 0%, #0a110d 100%);
+  --surface: #121c16;
+  --surface-2: #1a2820;
+  --surface-inset: #0d1510;
+  --ink: #e6f0ea;
+  --ink-soft: #a3b4aa;
+  --ink-faint: #8a9b91;
+  --line: #233329;
+  --line-strong: #2e4437;
+  --brand: #10b981;
+  --brand-strong: #34d399;
+  --brand-tint: #0d3c2d;
+  --brand-ink: #6ee7b7;
+  --secretaria-accent: #fcd34d;
+  --secretaria-tint: #3a3410;
+  --secretaria-border: #b45309;
+  --precheck-accent: #63d6d8;
+  --precheck-tint: #16393b;
+  --precheck-border: #1a8c93;
+}
+/* On the dark green a white label fails; the console uses near-black on its emerald. */
+[data-theme="dark"] .clinic-account .btn--primary { color: #0a110d; }
+.clinic-account { min-height: 100vh; background: var(--page-grad, var(--page)); color: var(--ink); }
+/* The blue glows behind every page are PreCheck's (app/globals.css). */
+body:has(.clinic-account)::before,
+body:has(.clinic-account)::after { display: none; }
+
+/* Notices every account screen shows (PortalNoticeBar). */
+.portal-notice { position: static; align-items: flex-start; flex-wrap: wrap; gap: 6px 14px; line-height: 1.5; }
+.portal-notice--urgent { color: var(--al-red-ink); background: var(--al-red-bg); border-bottom-color: var(--al-red-bd); }
+.portal-notice-text { flex: 1 1 320px; min-width: 0; }
+.portal-notice-action {
+  flex-shrink: 0;
+  font-weight: 700;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.portal-notice-action:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 4px; }
+
 /* Keep subscription and account actions readable on narrow clinic screens. */
 @media (max-width: 480px) {
   .clinic-account .portal-wordmark,

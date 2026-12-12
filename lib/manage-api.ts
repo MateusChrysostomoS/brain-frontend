@@ -2087,7 +2087,13 @@ export type PrecheckBillingUsage = {
   enforced: boolean;
   quota: number;
   used: number;
+  // What is left of the plan's monthly pré-consultas (renews every period). Absent on a
+  // brain-api older than TASK-119.
+  plan_remaining?: number;
+  // plan_remaining + topup_credits.
   remaining: number;
+  // Purchased credits still held. They never expire (TASK-119): topup_expires_at is
+  // always null and is kept only for older servers.
   topup_credits: number;
   topup_expires_at: string | null;
   window_start: string | null;
@@ -2097,7 +2103,80 @@ export type PrecheckBillingUsage = {
     topup_count: number;
     currency: string;
   };
+  // Price of one avulso pré-consulta and the bounds of one purchase, as the server
+  // enforces them. Absent on a brain-api older than TASK-119.
+  topup_unit_amount_cents?: number;
+  topup_min_quantity?: number;
+  topup_max_quantity?: number;
 };
+
+// GET /billing/secretaria/usage (Bearer) — appointments the secretarIA booked that count
+// for the next invoice (TASK-118 plan, built in TASK-119). An appointment counts only
+// after its time has passed and it was not cancelled.
+export type SecretariaBillingUsage = {
+  secretaria_enabled: boolean;
+  // false for a clinic that never pays (the operator's no-billing list).
+  billed: boolean;
+  period_start: string;
+  period_end: string;
+  unit_amount_cents: number;
+  counted: number;
+  waiting_delivery: number;
+  not_billed: number;
+  estimated_amount_cents: number;
+};
+
+// Optional fetch: resolves null on ANY failure (same idiom as getPrecheckBillingUsage),
+// so the counter can never break the rest of /app/billing.
+export async function getSecretariaBillingUsage(
+  session: Session,
+): Promise<SecretariaBillingUsage | null> {
+  try {
+    const data = await manageFetch<SecretariaBillingUsage>(
+      "/billing/secretaria/usage",
+      {},
+      session.token,
+    );
+    return typeof data?.counted === "number" ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+// GET /notices (Bearer) — what every screen should warn this clinic about right now
+// (brain-api services/portal_notices.py). `code` names what happened; the words live in
+// lib/portal-notices.ts. Only an operator message carries its own title/body.
+export type PortalNoticeWire = {
+  code: string;
+  level: "urgent" | "info";
+  params: Record<string, string | number | null>;
+  title: string | null;
+  body: string | null;
+};
+
+// Optional fetch: resolves [] on ANY failure — a notice never breaks a screen.
+export async function getPortalNotices(session: Session): Promise<PortalNoticeWire[]> {
+  try {
+    const data = await manageFetch<{ notices?: unknown }>("/notices", {}, session.token);
+    if (!Array.isArray(data?.notices)) return [];
+    return data.notices.flatMap((raw): PortalNoticeWire[] => {
+      if (!raw || typeof raw !== "object") return [];
+      const n = raw as Record<string, unknown>;
+      if (typeof n.code !== "string") return [];
+      return [
+        {
+          code: n.code,
+          level: n.level === "info" ? "info" : "urgent",
+          params: (n.params && typeof n.params === "object" ? n.params : {}) as PortalNoticeWire["params"],
+          title: typeof n.title === "string" ? n.title : null,
+          body: typeof n.body === "string" ? n.body : null,
+        },
+      ];
+    });
+  } catch {
+    return [];
+  }
+}
 
 // GET /billing/precheck/usage (Bearer) — always 200 per contract, but resolves
 // null on ANY failure (network error, non-200, malformed body) instead of
@@ -2126,7 +2205,8 @@ export async function getPrecheckBillingUsage(
 // re-asked on Stripe's page. Throws ManageApiError: 503 billing unconfigured,
 // 409 when the tenant's plan isn't a PreCheck plan, 422
 // `quantity_below_minimum` / `quantity_above_maximum` (the server bounds are the
-// enforcement point — the input's own minimum is convenience only).
+// enforcement point — the input's own minimum is convenience only). The credits
+// bought never expire; Stripe returns to /app/billing/?recarga=ok|cancelada.
 export async function createPrecheckTopupSession(
   session: Session,
   quantity: number,
