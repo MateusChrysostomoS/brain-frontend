@@ -14,6 +14,7 @@
 // Owns its own fetch (getPrecheckBillingUsage never throws — it resolves null), so a
 // hiccup here can never break the rest of the billing page.
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import {
   createPrecheckTopupSession,
@@ -140,8 +141,10 @@ export function PrecheckBillingSection({ session }: PrecheckBillingSectionProps)
           ? "O pagamento ainda não está configurado. Fale com a Brain."
           : status === 409
             ? "O plano atual da clínica não permite comprar pré-consultas avulsas."
-            : status === 403
-              ? "Só quem administra a clínica pode comprar pré-consultas."
+            : status === 403 && detail === "test_tenant_billing_disabled"
+              ? "Esta clínica está fora da cobrança da Brain: a compra pelo site está desativada."
+              : status === 403
+                ? "Só quem administra a clínica pode comprar pré-consultas."
               : status === 422 && detail === "quantity_below_minimum"
                 ? `A compra mínima é de ${minQuantity} ${pre(minQuantity)}.`
                 : status === 422
@@ -186,7 +189,23 @@ export function PrecheckBillingSection({ session }: PrecheckBillingSectionProps)
       </section>
     );
   }
-  if (!usage || !usage.precheck_enabled) {
+  if (usage && !usage.precheck_enabled) {
+    // The server answered: PreCheck is switched on, but the clinic has no PreCheck plan
+    // (e.g. turned on by the Brain team). Not a loading failure — say what is missing.
+    return (
+      <section className="product-col product-col--precheck">
+        {header}
+        <p className="product-loading">
+          O PreCheck está ligado nesta clínica, mas ela ainda não tem um plano de pré-consultas.
+          Com um plano, o saldo do mês e a compra de pré-consultas avulsas aparecem aqui.
+        </p>
+        <Link className="sub-summary-link" href="/app/planos">
+          Ver planos do PreCheck
+        </Link>
+      </section>
+    );
+  }
+  if (!usage) {
     return (
       <section className="product-col product-col--precheck">
         {header}
