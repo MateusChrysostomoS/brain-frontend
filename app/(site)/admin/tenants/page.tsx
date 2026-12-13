@@ -81,15 +81,6 @@ function statusBadge(status: string) {
   return <StatusBadge tone={STATUS_TONE[status] ?? "muted"}>{status}</StatusBadge>;
 }
 
-// Small "teste" tag next to a clinic whose id is in the no-billing env list.
-function TestBadge() {
-  return (
-    <StatusBadge tone="amber" className="pbadge--sm">
-      teste
-    </StatusBadge>
-  );
-}
-
 function formatDate(iso: string): string {
   try {
     return new Date(iso).toLocaleDateString("pt-BR", {
@@ -239,12 +230,6 @@ function TenantsTable({ session }: { session: Session }) {
                 >
                   <td className="cell-strong">
                     {t.clinic_name}
-                    {t.billing_excluded && (
-                      <>
-                        {" "}
-                        <TestBadge />
-                      </>
-                    )}
                   </td>
                   <td className="cell-muted">{t.plan}</td>
                   <td>{statusBadge(t.status)}</td>
@@ -449,7 +434,7 @@ function CreateTestTenantPanel({
             checked={form.testClinic}
             onChange={(e) => set("testClinic", e.target.checked)}
           />
-          Clínica de teste (sem cobrança)
+          Clínica de teste (fora da cobrança)
         </label>
 
         {formError && (
@@ -759,12 +744,6 @@ function TenantDetail({
         <div>
           <h1>
             {detail.clinic_name}
-            {detail.billing_excluded && (
-              <>
-                {" "}
-                <TestBadge />
-              </>
-            )}
           </h1>
           <p className="sub">
             {detail.users_count} usuário(s) · Plano {ent.plan} ·{" "}
@@ -800,7 +779,7 @@ function TenantDetail({
         />
         <ProductToggle
           label="Clínica de teste"
-          description="Fora de toda cobrança. Mostra o código para a lista de clínicas sem cobrança."
+          description="Fora de toda cobrança. Mostra o código para a lista de clínicas fora da cobrança."
           on={detail.billing_excluded === true}
           saving={false}
           onToggle={() => setShowExclusion(true)}

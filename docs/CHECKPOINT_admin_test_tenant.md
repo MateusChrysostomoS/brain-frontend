@@ -84,3 +84,11 @@ escreve variável de ambiente.
 Deploy: copiar para a variável os ids que hoje têm `is_test = true` → brain-api novo → só então
 a migração `0047_drop_tenant_is_test` (o código antigo lê a coluna) → brain-frontend.
 LOCAL na branch `task/TASK-118-sem-clinica-teste`, sem push/deploy.
+
+## 2026-12-13 — o selo amarelo "teste" saiu
+
+Pedido do dono: nenhuma marca visual de clínica de teste. `TestBadge` foi removido da tabela e
+do título do detalhe em `/admin/tenants`. Criar clínica continua igual, e o toggle "Clínica de
+teste" (criação e detalhe) continua só mostrando o código para colar em
+`APPOINTMENT_BILLING_EXCLUDED_TENANT_IDS`; quem é teste se vê nessa variável. O texto do toggle
+passou a "fora da cobrança" (o guarda `no-test-period` proíbe "sem cobrança").
