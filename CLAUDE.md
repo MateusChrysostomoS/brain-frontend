@@ -84,3 +84,5 @@ Rules:
 - After modifying code, run `graphify update .` to keep the graph current (AST-only, no API cost).
 
 TASK-119: tela de Cobrança refeita (verde Brain, só dinheiro, uma coluna por produto com a logo, compra de pré-consulta avulsa a R$ 3, contador de consultas da secretarIA, aviso de novo mês, link Ver planos), faixa de avisos gerais na conta (`PortalNoticeBar`, `lib/portal-notices.ts`) e correção do item Cobrança na barra lateral. LOCAL na branch `task/TASK-119-cobranca-creditos`, sem push/deploy; contrato em brain-api `docs/CHECKPOINT_creditos_permanentes_avisos.md`.
+
+TASK-120: selos "$" (paga de verdade) e "−R$ X" (desconto) ao lado do nome em `/admin/tenants` (`app/(site)/admin/tenants/lib/payment-marks.ts`); contrato em brain-api `docs/CHECKPOINT_admin_pagantes.md`.

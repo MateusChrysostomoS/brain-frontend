@@ -50,6 +50,7 @@ import {
   describeUsage,
   parseCapacityInput,
 } from "./lib/professional-capacity";
+import { paymentMarks } from "./lib/payment-marks";
 import {
   adminCreateTenant,
   adminDeleteTenant,
@@ -230,6 +231,18 @@ function TenantsTable({ session }: { session: Session }) {
                 >
                   <td className="cell-strong">
                     {t.clinic_name}
+                    {paymentMarks(t).map((mark, i) => (
+                      <span
+                        key={`${mark.label}-${i}`}
+                        title={mark.title}
+                        aria-label={mark.title}
+                        style={{ marginLeft: 6 }}
+                      >
+                        <StatusBadge tone={i === 0 ? "green" : "blue"} className="pbadge--sm">
+                          {mark.label}
+                        </StatusBadge>
+                      </span>
+                    ))}
                   </td>
                   <td className="cell-muted">{t.plan}</td>
                   <td>{statusBadge(t.status)}</td>
