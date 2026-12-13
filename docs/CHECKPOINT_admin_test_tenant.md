@@ -92,3 +92,12 @@ do título do detalhe em `/admin/tenants`. Criar clínica continua igual, e o to
 teste" (criação e detalhe) continua só mostrando o código para colar em
 `APPOINTMENT_BILLING_EXCLUDED_TENANT_IDS`; quem é teste se vê nessa variável. O texto do toggle
 passou a "fora da cobrança" (o guarda `no-test-period` proíbe "sem cobrança").
+
+## 2026-12-13 — "Plano definido pela Brain" no detalhe da clínica
+
+`ManualPlanCard` em `/admin/tenants?id=`: escolhe um plano do catálogo e aplica com
+`PATCH /admin/tenants/{id}/entitlements` (`{ plan }`, rota que já existia). O servidor refaz
+produtos, recursos e limites pelo plano; não há assinatura no Stripe. Serve para deixar uma
+clínica como "paga os dois produtos" (`complete_clinic_combo`) e testar a compra de
+pré-consulta avulsa. Com assinatura no Stripe, o próximo evento da assinatura substitui o plano.
+Não visto no navegador (só tipos, testes e build).

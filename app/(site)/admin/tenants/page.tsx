@@ -62,6 +62,7 @@ import {
   patchTenantContactEmail,
   type AdminTenant,
   type AdminTenantDetail,
+  type EntitlementAdmin,
   type ProfessionalCapacity,
   type Session,
   type TenantContactEmail,
@@ -786,6 +787,18 @@ function TenantDetail({
         />
       </div>
 
+      <ManualPlanCard
+        session={session}
+        tenantId={tenantId}
+        currentPlan={ent.plan}
+        hasSubscription={Boolean(ent.stripe_subscription_id)}
+        onUpdated={(updated) => setDetail((d) => (d ? { ...d, entitlements: updated } : d))}
+        onAuthError={() => {
+          clearSession();
+          router.replace("/login");
+        }}
+      />
+
       <BillingExclusionModal
         tenantId={showExclusion ? detail.id : null}
         clinicName={detail.clinic_name}
@@ -1203,6 +1216,104 @@ function BackLink() {
 }
 
 // ProductToggle — a labelled inline switch that PATCHes a single entitlement flag.
+// The plans the server accepts in PATCH /admin/tenants/{id}/entitlements (catalog order).
+const MANUAL_PLANS: { id: string; label: string }[] = [
+  { id: "free", label: "Gratuito (sem produto)" },
+  { id: "precheck_start", label: "PreCheck Inicial" },
+  { id: "precheck_basic", label: "PreCheck Básico" },
+  { id: "precheck_advanced", label: "PreCheck Avançado" },
+  { id: "secretaria_basico", label: "secretarIA Mensal" },
+  { id: "secretaria_anual", label: "secretarIA Anual" },
+  { id: "complete_clinic_combo", label: "PreCheck + secretarIA" },
+];
+
+// ManualPlanCard — give a clinic a plan by hand, with no Stripe subscription behind it.
+// The server re-derives products, add-ons and limits from the plan, so the clinic behaves
+// like one that bought it (quota, purchases of pré-consultas), and nothing is charged for
+// the plan itself.
+function ManualPlanCard({
+  session,
+  tenantId,
+  currentPlan,
+  hasSubscription,
+  onUpdated,
+  onAuthError,
+}: {
+  session: Session;
+  tenantId: string;
+  currentPlan: string;
+  hasSubscription: boolean;
+  onUpdated: (updated: EntitlementAdmin) => void;
+  onAuthError: () => void;
+}) {
+  const [plan, setPlan] = useState(currentPlan);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    setPlan(currentPlan);
+  }, [currentPlan]);
+
+  async function apply() {
+    setSaving(true);
+    setError(null);
+    setSaved(false);
+    try {
+      onUpdated(await adminPatchEntitlements(session, tenantId, { plan }));
+      setSaved(true);
+    } catch (e) {
+      if (isSessionExpired(e)) {
+        onAuthError();
+        return;
+      }
+      setError(describeApiError(e));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <section className="card" style={{ marginTop: 20 }}>
+      <h2 className="h-card" style={{ marginBottom: 6 }}>
+        Plano definido pela Brain
+      </h2>
+      <p style={{ fontSize: 13.5, color: "var(--ink-soft)", marginBottom: 14 }}>
+        Dá o plano à clínica sem assinatura no Stripe. Produtos, recursos e limites voltam ao
+        padrão do plano escolhido.
+        {hasSubscription &&
+          " Esta clínica tem assinatura no Stripe: a próxima mudança da assinatura substitui o que for definido aqui."}
+      </p>
+      <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+        <label className="pfield" style={{ margin: 0, minWidth: 260 }}>
+          <select aria-label="Plano" value={plan} onChange={(e) => setPlan(e.target.value)} disabled={saving}>
+            {!MANUAL_PLANS.some((p) => p.id === plan) && <option value={plan}>{plan}</option>}
+            {MANUAL_PLANS.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          type="button"
+          className="btn btn--sm btn--primary"
+          onClick={apply}
+          disabled={saving || plan === currentPlan}
+        >
+          {saving ? "Aplicando…" : "Aplicar plano"}
+        </button>
+        {saved && <span style={{ fontSize: 13, color: "var(--ink-soft)" }}>Plano aplicado.</span>}
+      </div>
+      {error && (
+        <div className="portal-error" style={{ marginTop: 12 }}>
+          {error}
+        </div>
+      )}
+    </section>
+  );
+}
+
 function ProductToggle({
   label,
   description,
