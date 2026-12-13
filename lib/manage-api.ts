@@ -1402,6 +1402,20 @@ export type AdminTenant = {
   // TASK-118: the id is in brain-api's APPOINTMENT_BILLING_EXCLUDED_TENANT_IDS (never
   // pays). Optional so the table still renders against an older brain-api.
   billing_excluded?: boolean;
+  // TASK-120: pays for real (live Stripe subscription, not in the never-pays list) and
+  // the coupons on that subscription. Optional: an older brain-api sends neither.
+  paying?: boolean;
+  discounts?: AdminDiscount[];
+};
+
+// TASK-120: one coupon on a paying clinic's subscription. Exactly one of amount_off
+// (cents: 4999 = R$ 49,99) and percent_off is set; duration is Stripe's
+// "once" | "repeating" | "forever".
+export type AdminDiscount = {
+  amount_off: number | null;
+  percent_off: number | null;
+  currency: string | null;
+  duration: string | null;
 };
 
 export type EntitlementAdmin = {
