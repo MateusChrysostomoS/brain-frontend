@@ -253,6 +253,7 @@ describe("/admin/inbound tabs", () => {
 
     expect(html).toMatch(/aria-selected="true"[^>]*>Demonstrações</);
     expect(html).toMatch(/aria-selected="false"[^>]*>Cadastros</);
+    expect(html).toMatch(/aria-selected="false"[^>]*>Usaram o demo</);
     expect(html).toContain("Agendar demonstração");
     expect(html).toContain("Filtrar leads por status");
     expect(html).not.toContain("Só quem não finalizou");

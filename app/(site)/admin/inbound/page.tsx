@@ -1,7 +1,8 @@
 "use client";
 
-// /admin/inbound — brain's own lead pipeline, in two tabs. "Cadastros" (TASK-115:
-// signups, finished or not) lives in _components/InboundLeadsView. "Demonstrações" is
+// /admin/inbound — brain's own lead pipeline, in three tabs. "Cadastros" (TASK-115:
+// signups, finished or not) lives in _components/InboundLeadsView; "Usaram o demo"
+// (TASK-126: visitors of the public demo) in _components/DemoVisitsView. "Demonstrações" is
 // everything below (RBAC task 3B): leads from the "Agendar
 // demonstração" form on the marketing site. SAME data source and transitions as the
 // former "Demo Requests" admin screen it replaces (adminListDemoRequests/
@@ -19,6 +20,7 @@ import {
   isSessionExpired,
   usePortalGuard,
 } from "../../_components/usePortalGuard";
+import { DemoVisitsView } from "./_components/DemoVisitsView";
 import { InboundLeadsView } from "./_components/InboundLeadsView";
 import {
   adminListDemoRequests,
@@ -28,14 +30,21 @@ import {
   type Session,
 } from "@/lib/manage-api";
 
-type Tab = "demos" | "signups";
+type Tab = "demos" | "signups" | "visits";
 
 const TABS: { key: Tab; label: string }[] = [
   { key: "demos", label: "Demonstrações" },
   { key: "signups", label: "Cadastros" },
+  { key: "visits", label: "Usaram o demo" },
 ];
 
 type StatusFilter = "all" | "new" | "contacted" | "converted" | "dismissed";
+
+const TAB_SUBTITLE: Record<Tab, string> = {
+  demos: 'Leads do formulário "Agendar demonstração" do Brain.',
+  signups: "Pessoas que confirmaram o e-mail no cadastro, tendo ou não finalizado o pagamento.",
+  visits: "Quem testou o demo da secretarIA e até onde foi. O que a pessoa configurou não é guardado.",
+};
 
 const STATUS_FILTERS: { key: StatusFilter; label: string }[] = [
   { key: "all", label: "Todos" },
@@ -165,9 +174,7 @@ export default function AdminInboundPage() {
         <div>
           <h1>Inbound</h1>
           <p className="sub">
-            {tab === "demos"
-              ? 'Leads do formulário "Agendar demonstração" do Brain.'
-              : "Pessoas que confirmaram o e-mail no cadastro, tendo ou não finalizado o pagamento."}
+            {TAB_SUBTITLE[tab]}
           </p>
         </div>
       </header>
@@ -194,11 +201,11 @@ export default function AdminInboundPage() {
     </>
   );
 
-  if (tab === "signups") {
+  if (tab !== "demos") {
     return (
       <>
         {head}
-        <InboundLeadsView session={session} />
+        {tab === "signups" ? <InboundLeadsView session={session} /> : <DemoVisitsView session={session} />}
       </>
     );
   }

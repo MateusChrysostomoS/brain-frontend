@@ -1787,6 +1787,40 @@ export function adminDeleteInboundLead(session: Session, id: string): Promise<vo
   );
 }
 
+// Who used the Portal's public demo (TASK-126): the names the visitor typed and how far they got.
+// What they configured is never stored.
+export type DemoVisitStage = "configuring" | "conversation" | "complete";
+
+export type AdminDemoVisit = {
+  id: string;
+  clinic_name: string;
+  visitor_name: string | null;
+  stage: DemoVisitStage;
+  clicked_buy: boolean;
+  created_at: string;
+  last_seen_at: string;
+};
+
+export function adminListDemoVisits(
+  session: Session,
+  page: { skip: number; limit: number },
+): Promise<Page<AdminDemoVisit>> {
+  return manageFetch<Page<AdminDemoVisit>>(
+    `/admin/demo-visits?skip=${page.skip}&limit=${page.limit}`,
+    {},
+    session.token,
+  );
+}
+
+// IRREVERSIBLE (204, no body).
+export function adminDeleteDemoVisit(session: Session, id: string): Promise<void> {
+  return manageFetch<void>(
+    `/admin/demo-visits/${encodeURIComponent(id)}`,
+    { method: "DELETE" },
+    session.token,
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Admin anamneses (role=admin) — cross-tenant PreCheck pre-consultation summaries.
 // Unlike the doctor-scoped /doctor/anamneses (below), these routes see every clinic's
