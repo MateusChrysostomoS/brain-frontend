@@ -15,4 +15,7 @@ export default defineConfig({
       "@": path.resolve(__dirname, "."),
     },
   },
+  // Vite 8 transforms TS/JSX with Oxc, which follows tsconfig's "jsx": "preserve" (kept for
+  // Next's own build) and leaves raw JSX behind; force the automatic runtime for tests.
+  oxc: { jsx: { runtime: "automatic" } },
 });
