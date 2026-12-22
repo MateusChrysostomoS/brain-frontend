@@ -218,7 +218,9 @@ export function PinnedAct({ id, tone, labelledBy, beatVh = 22, children }: Pinne
 
       // later triggers (the next act) start where this act's spacer now ends
       ScrollTrigger.refresh();
-      if (wasAbove) window.scrollBy(0, section.offsetHeight - heightBefore);
+      // instant: the page scrolls smoothly by CSS, and the next act's refresh would
+      // cut that animation and leave the visitor short
+      if (wasAbove) window.scrollBy({ top: section.offsetHeight - heightBefore, behavior: "instant" });
     };
 
     // Built on the visitor's first scroll (the act is still a screen away), or

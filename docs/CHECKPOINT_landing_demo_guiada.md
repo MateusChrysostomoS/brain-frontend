@@ -165,3 +165,22 @@ Pedido do dono, a partir de prints numa tela de 1920×1080 com Windows em 125% (
   instalação com WhatsApp), o botão leva à equipe em vez da lista de espera. No site do PreCheck,
   /comecar e /outros-produtos agora explicam o link/QR Code que abre a conversa no Portal Brain, "como
   no WhatsApp", e a secretarIA aparece como disponível.
+
+- **Abrir `/#planos` direto (TASK-129, 2026-12-21; LOCAL, sem push/deploy):** o endereço parava longe dos planos,
+  e o botão "Ver planos" também errava quando era o primeiro clique numa página recém-aberta. **Causa:** a rolagem
+  até a âncora é a "primeira rolagem" que manda o `PinnedAct` montar os dois atos; a página cresce ~10.000 px acima
+  do alvo e o `ScrollTrigger.refresh()` cancela a rolagem suave (`scroll-behavior: smooth`) e repõe a posição antiga.
+  Com "reduzir movimento" nada é montado e sempre funcionou.
+  **Correção:** `AnchorLanding` (regras em `lib/anchor-landing.ts`, classe `AnchorKeeper`) guarda o alvo e volta a
+  ele quando a página muda de altura. Roda do mouse, toque, clique, tecla ou barra de rolagem encerram a correção;
+  um script mínimo na página anota o que o visitante fez antes de o JavaScript carregar. Recarregar e
+  voltar/avançar continuam com o navegador. O alvo só é julgado com a rolagem parada (`onRest`): o fim da
+  animação do navegador ainda empurra a página alguns px depois do salto. No `PinnedAct`, a compensação de altura
+  passou a ser instantânea.
+  **Medido no build de produção (Chrome, 1440×900 e 390×844; distância do topo da seção ao topo da tela, ideal
+  156 px / 148 px):** antes, 329 a 10.169 px no computador e 5.249 a 9.652 px no celular; depois, 156 / 148 em
+  30 de 30 aberturas limpas (6 por tamanho, 6 com "reduzir movimento", 3 em rede e processador lentos). Também
+  certos: links da página e do rodapé, endereço com `?intencao=…`, vinda de `/precheck` e o voltar do navegador.
+  **Limite conhecido:** recarregar a página já parada nos planos ainda erra a posição (até ~5.100 px no
+  celular), como antes: a posição é reposta pelo navegador antes de os atos crescerem. Teste:
+  `lib/__tests__/anchor-landing.test.ts`.

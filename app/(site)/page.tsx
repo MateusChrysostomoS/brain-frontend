@@ -41,6 +41,7 @@ import { PortalWindow, SummaryCard } from "@/components/landing/vignettes";
 import { PreCheckDemo } from "./_components/demo/PreCheckDemo";
 import { ScrollCue } from "./_components/demo/ScrollCue";
 import { SecretariaDemo } from "./_components/demo/SecretariaDemo";
+import { AnchorLanding } from "./_components/demo/AnchorLanding";
 import { SmoothScroll } from "./_components/demo/SmoothScroll";
 import "./_components/demo/guided-demo.css";
 
@@ -105,6 +106,7 @@ export default function BrainHomePage() {
       <a href="#conteudo" className="mk-skip">
         Pular para o conteúdo
       </a>
+      <AnchorLanding />
       <SmoothScroll />
       <SiteHeader nav={NAV} plansHref="#planos" contactHref="#contato" />
 
