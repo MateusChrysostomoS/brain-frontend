@@ -22,6 +22,8 @@ type SiteHeaderProps = {
   product?: "precheck";
   plansHref: string;
   contactHref: string;
+  /** The secretarIA public demo; only pages that pass it show the button. */
+  demoHref?: string;
 };
 
 function NavLink({ href, label, onClick }: NavItem & { onClick?: () => void }) {
@@ -40,7 +42,7 @@ function NavLink({ href, label, onClick }: NavItem & { onClick?: () => void }) {
   );
 }
 
-export function SiteHeader({ nav, product, plansHref, contactHref }: SiteHeaderProps) {
+export function SiteHeader({ nav, product, plansHref, contactHref, demoHref }: SiteHeaderProps) {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const menuId = useId();
@@ -104,7 +106,10 @@ export function SiteHeader({ nav, product, plansHref, contactHref }: SiteHeaderP
           <Link href={PORTAL_LOGIN_HREF} className="mk-btn mk-btn--sm mk-btn--quiet mk-hide-md">
             Entrar
           </Link>
-          <a href={plansHref} className="mk-btn mk-btn--sm mk-btn--secondary mk-hide-md">
+          <a
+            href={plansHref}
+            className={"mk-btn mk-btn--sm mk-btn--secondary mk-hide-md" + (demoHref ? " mk-hide-lg" : "")}
+          >
             Assinar
           </a>
           <a
@@ -115,6 +120,11 @@ export function SiteHeader({ nav, product, plansHref, contactHref }: SiteHeaderP
             <span className="mk-hide-sm">Agendar demonstração</span>
             <span className="mk-show-sm">Agendar demo</span>
           </a>
+          {demoHref && (
+            <a href={demoHref} className="mk-btn mk-btn--sm mk-btn--secondary mk-hide-md">
+              Testar a secretarIA
+            </a>
+          )}
           <button
             type="button"
             className="mk-icon-btn mk-menu-btn"
@@ -134,6 +144,11 @@ export function SiteHeader({ nav, product, plansHref, contactHref }: SiteHeaderP
             <NavLink key={item.href} {...item} onClick={close} />
           ))}
           <div className="mk-mnav__ctas">
+            {demoHref && (
+              <a href={demoHref} className="mk-btn mk-btn--primary" onClick={close}>
+                Testar a secretarIA agora
+              </a>
+            )}
             <Link href={PORTAL_LOGIN_HREF} className="mk-btn mk-btn--secondary" onClick={close}>
               Entrar
             </Link>

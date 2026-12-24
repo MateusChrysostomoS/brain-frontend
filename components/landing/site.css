@@ -437,7 +437,16 @@ body:has(> .site) {
   align-items: center;
   gap: 2px;
 }
+/* With the demo button the header runs out of room on narrower desktops; "Assinar"
+   steps aside there ("Planos" in the menu goes to the same place). */
+@media (min-width: 1101px) and (max-width: 1260px) {
+  .mk-header .mk-hide-lg {
+    display: none;
+  }
+}
+
 .mk-nav a {
+  white-space: nowrap;
   padding: 8px 11px;
   border-radius: 8px;
   font-size: 14.5px;

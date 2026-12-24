@@ -21,7 +21,7 @@ import type { CSSProperties } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { PORTAL_LOGIN_HREF } from "@/lib/portal-login";
+import { PORTAL_LOGIN_HREF, SECRETARIA_DEMO_HREF } from "@/lib/portal-login";
 import { WHATSAPP_ENABLED } from "@/lib/whatsapp-flag";
 import { BrandIcon } from "./_components/BrandIcon";
 import { ContactForm } from "./_components/ContactForm";
@@ -108,7 +108,12 @@ export default function BrainHomePage() {
       </a>
       <AnchorLanding />
       <SmoothScroll />
-      <SiteHeader nav={NAV} plansHref="#planos" contactHref="#contato" />
+      <SiteHeader
+        nav={NAV}
+        plansHref="#planos"
+        contactHref="#contato"
+        demoHref={SECRETARIA_DEMO_HREF}
+      />
 
       <main id="conteudo">
         {/* ============================ HERO ============================ */}
@@ -132,7 +137,10 @@ export default function BrainHomePage() {
                 os pacientes e marca, remarca e cancela consultas no Google Agenda da clínica.
               </p>
               <div className="mk-hero__ctas" style={d(3)}>
-                <a href="#contato" className="mk-btn mk-btn--primary">
+                <a href={SECRETARIA_DEMO_HREF} className="mk-btn mk-btn--primary">
+                  Testar a secretarIA agora
+                </a>
+                <a href="#contato" className="mk-btn mk-btn--secondary">
                   Agendar demonstração
                 </a>
                 <a href="#planos" className="mk-btn mk-btn--secondary">
@@ -215,9 +223,14 @@ export default function BrainHomePage() {
           />
           <SecretariaDemo
             cta={
-              <a href="#contato" className="mk-btn mk-btn--primary">
-                Quero a secretarIA na clínica
-              </a>
+              <>
+                <a href={SECRETARIA_DEMO_HREF} className="mk-btn mk-btn--primary">
+                  Testar a secretarIA agora
+                </a>
+                <a href="#contato" className="mk-btn mk-btn--secondary">
+                  Quero a secretarIA na clínica
+                </a>
+              </>
             }
           />
         </div>

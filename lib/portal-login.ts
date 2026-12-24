@@ -21,3 +21,15 @@ export function portalLoginHref(base: string | null | undefined): string {
 }
 
 export const PORTAL_LOGIN_HREF = portalLoginHref(BRAIN_MESSAGE_URL);
+
+// The public demo of the secretarIA (TASK-126) lives at /demo on the portal. An
+// empty or invalid base falls back to the published demo: this app has no demo
+// of its own to open instead.
+export const PUBLISHED_DEMO_HREF = "https://app.secretariabrainai.com.br/demo/";
+
+export function portalDemoHref(base: string | null | undefined): string {
+  const portal = normalizeBrainMessageUrl(base);
+  return portal ? `${portal}/demo/` : PUBLISHED_DEMO_HREF;
+}
+
+export const SECRETARIA_DEMO_HREF = portalDemoHref(BRAIN_MESSAGE_URL);
