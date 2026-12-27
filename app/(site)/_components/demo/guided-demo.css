@@ -146,27 +146,40 @@ html.lenis, html.lenis body { height: auto; }
 @keyframes gd-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 
 /* "role para baixo" — the arrow at the foot of every landing's hero */
-.gd-hero { position: relative; padding-bottom: calc(clamp(40px, 7vh, 72px) + 56px); }
+.gd-hero { position: relative; padding-bottom: calc(clamp(40px, 7vh, 72px) + 80px); }
+/* The cue stays hidden for the first moment on the page, then pops in and keeps
+   calling: a bounce plus a halo (owner, 2026-12-27). */
 .gd-scrolldown {
   position: absolute; left: 50%; bottom: clamp(10px, 2.4vh, 22px); z-index: 2; transform: translateX(-50%);
-  display: grid; justify-items: center; gap: 5px;
-  color: var(--gd-soft); font-size: 12.5px; font-weight: 600; line-height: 1.2; text-decoration: none;
+  display: grid; justify-items: center; gap: 8px;
+  color: var(--gd-ink); font-size: 14px; font-weight: 700; line-height: 1.2; text-decoration: none;
   white-space: nowrap;
+  animation: gd-cue-in 0.5s cubic-bezier(0.22, 0.61, 0.36, 1) 1.2s both;
 }
+.gd-scrolldown:focus-visible { animation: none; }
 .gd-scrolldown__ring {
-  display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%;
-  border: 1px solid var(--gd-line-strong); background: var(--gd-surface); color: var(--gd-ink);
+  position: relative;
+  display: grid; place-items: center; width: 58px; height: 58px; border-radius: 50%;
+  background: var(--mk-brand); color: var(--mk-on-brand);
   box-shadow: var(--gd-shadow-sm);
-  animation: gd-bob 2s ease-in-out infinite;
-  transition: border-color 0.18s ease, color 0.18s ease;
+  animation: gd-cue-hop 1.8s ease-in-out 1.2s infinite;
+  transition: background-color 0.18s ease;
 }
-.gd-scrolldown:hover, .gd-scrolldown:focus-visible { color: var(--gd-ink); }
-.gd-scrolldown:hover .gd-scrolldown__ring, .gd-scrolldown:focus-visible .gd-scrolldown__ring { border-color: var(--gd-accent); color: var(--gd-accent); }
+.gd-scrolldown__ring svg { width: 30px; height: 30px; stroke-width: 2.5; }
+.gd-scrolldown__ring::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit;
+  border: 2px solid var(--mk-brand); opacity: 0; pointer-events: none;
+  animation: gd-cue-halo 1.8s ease-out 1.2s infinite;
+}
+.gd-scrolldown:hover .gd-scrolldown__ring, .gd-scrolldown:focus-visible .gd-scrolldown__ring { background: var(--mk-brand-hover); }
+@keyframes gd-cue-in { from { opacity: 0; scale: 0.6; } to { opacity: 1; scale: 1; } }
+@keyframes gd-cue-hop { 0%, 70%, 100% { translate: 0 0; } 20% { translate: 0 9px; } 40% { translate: 0 0; } 55% { translate: 0 5px; } }
+@keyframes gd-cue-halo { 0% { opacity: 0.7; transform: scale(1); } 80%, 100% { opacity: 0; transform: scale(1.7); } }
 
 /* on a computer the arrow sits at the foot of the FIRST screen, even when the
    hero runs a little taller than a short screen */
 @media (min-width: 861px) {
-  .gd-scrolldown { top: calc(100svh - var(--gd-header) - 72px); bottom: auto; }
+  .gd-scrolldown { top: calc(100svh - var(--gd-header) - 112px); bottom: auto; }
 }
 
 /* hero art: the two acts' end states, small */
@@ -613,7 +626,7 @@ html.lenis, html.lenis body { height: auto; }
 
 @media (prefers-reduced-motion: reduce) {
   .gd-rise { animation: none; }
-  .gd-cue svg, .gd-scrolldown__ring { animation: none; }
+  .gd-cue svg, .gd-scrolldown, .gd-scrolldown__ring, .gd-scrolldown__ring::after { animation: none; }
   .gd-steps li { transition: none; }
 }
 

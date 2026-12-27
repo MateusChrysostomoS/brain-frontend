@@ -83,7 +83,8 @@
 /* ---------- base ---------- */
 html:has(> body > .site) {
   scroll-behavior: smooth;
-  scroll-padding-top: 88px;
+  --mk-scroll-pad: 88px;
+  scroll-padding-top: var(--mk-scroll-pad);
 }
 body:has(> .site) {
   margin: 0;
@@ -648,7 +649,14 @@ body:has(> .site) {
 
 /* ---------- sections ---------- */
 .mk-section {
-  padding-block: clamp(72px, 8.5vw, 116px);
+  --mk-section-pad: clamp(72px, 8.5vw, 116px);
+  padding-block: var(--mk-section-pad);
+}
+/* A header link stops at the section's title, 16px under the header: without this
+   the jump kept both header offsets plus the top padding, leaving a strip of the
+   previous section on screen. */
+.site .mk-section[id] {
+  scroll-margin-top: calc(var(--gd-header, 68px) + 16px - var(--mk-section-pad) - var(--mk-scroll-pad));
 }
 .mk-section--alt {
   background: var(--mk-bg-2);
